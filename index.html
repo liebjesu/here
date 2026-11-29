@@ -286,6 +286,12 @@ svg.ic{width:1.25em;height:1.25em;flex:none;display:block}
 .tbl thead .c1,.tbl thead .c2{z-index:3;background:#f4f6fb}
 .tbl td.o{background:var(--ok-soft);color:var(--ok);font-weight:900}
 .tbl td.x{background:#fff6f8;color:var(--no)}
+.tbl td.ms{background:repeating-linear-gradient(135deg,#fff3c4 0 6px,#ffe08a 6px 12px);color:#8a5a00;font-weight:900}
+.tbl th.ms{background:#ffe08a;color:#8a5a00}
+.tbl tr.grp td.ms{background:#ffe08a;color:#8a5a00;text-align:center;font-size:.72rem}
+.missbox{background:#fff8dc;border:2px solid #f2c94c;border-radius:12px;padding:.55rem .75rem;margin:.5rem 0;font-size:.86rem;color:#6b4a00}
+.missbox b{color:#8a5a00}
+.lg-ms{display:inline-block;width:.9em;height:.9em;vertical-align:-.1em;border-radius:3px;background:repeating-linear-gradient(135deg,#fff3c4 0 3px,#ffe08a 3px 6px);border:1px solid #f2c94c}
 .tbl tfoot td{position:sticky;bottom:0;background:#f4f6fb;font-weight:800;z-index:1}
 .tbl tfoot .c1,.tbl tfoot .c2{z-index:3;background:#f4f6fb}
 .tbl tr.clk{cursor:pointer} .tbl tr.clk:hover td{background:#f3f7ff}
@@ -3554,18 +3560,38 @@ VIEWS.sheet = function (p) {
   }
   var recs = S.params._data, dates = {}, map = {}, has = {};
   recs.forEach(function (r) { dates[r[0]] = 1; map[r[1] + '|' + r[0]] = r; has[r[1]] = 1; });
+  var dl0 = Object.keys(dates).sort();
+  if (!dl0.length) return head + '<div class="empty">이 기간에는 출석 기록이 없어요</div>';
+  // 기록이 하나도 없는 주일도 칸을 만들어 둠 (첫 기록 주일 ~ 지난 주일) → 통째로 빠진 주도 보이게
+  var lastS = per === '작년' ? lastSundayOf(y - 1) : lastSunday(), sd = parseD(dl0[0]);
+  sd.setDate(sd.getDate() + (7 - sd.getDay()) % 7);
+  for (var dd = ymd(sd); dd <= lastS && dd < todayStr(); dd = addDays(dd, 7)) dates[dd] = 1;
   var dl = Object.keys(dates).sort();
-  if (!dl.length) return head + '<div class="empty">이 기간에는 출석 기록이 없어요</div>';
   var order = classNames();
   var list = students().filter(function (s) { return (cls === '전체' || s.반 === cls) && (s.상태 === '재적' || has[s.ID]); })
     .sort(function (a, b) { return order.indexOf(a.반) - order.indexOf(b.반); });
+  // 반 · 날짜별로 기록이 하나도 없으면 = 출석을 안 넣은 날 (누락)
+  var clsHas = {}, clsIn = {};
+  list.forEach(function (s) { clsIn[s.반] = 1; dl.forEach(function (d) { if (map[s.ID + '|' + d]) clsHas[s.반 + '|' + d] = 1; }); });
+  var tdy = todayStr(), miss = function (c, d) { return d < tdy && parseD(d).getDay() === 0 && !clsHas[c + '|' + d]; };   // 오늘(아직 넣는 중)과 주일 아닌 날은 빼고
+  var missL = [], missD = {};
+  dl.forEach(function (d) {
+    var cs = order.filter(function (c) { return clsIn[c] && miss(c, d); });
+    if (cs.length) { missD[d] = 1; missL.push('<b>' + shortD(d) + '</b> ' + cs.map(function (c) { return esc(c) + '반'; }).join(' · ')); }
+  });
   var tot = dl.map(function () { return 0; });
   var curCls = '', body = '', nb = notesBy();
   list.forEach(function (s) {
-    if (cls === '전체' && s.반 !== curCls) { curCls = s.반; body += '<tr class="grp"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + esc(s.반) + '반</td><td colspan="' + (dl.length + 2) + '"></td></tr>'; }
-    var cnt = 0;
+    if (cls === '전체' && s.반 !== curCls) {
+      curCls = s.반;
+      body += '<tr class="grp"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + esc(s.반) + '반</td>' +
+        dl.map(function (d) { return miss(s.반, d) ? '<td class="ms">누락</td>' : '<td></td>'; }).join('') + '<td colspan="2"></td></tr>';
+    }
+    var cnt = 0, days = 0;
     var cells = dl.map(function (d, i) {
       var r = map[s.ID + '|' + d];
+      if (miss(s.반, d)) return '<td class="ms" title="이 반은 이날 출석을 안 넣었어요">?</td>';
+      days++;
       if (!r) return '<td></td>';
       var t = r[3] ? ' title="' + esc(r[3]) + '"' : '';
       if (r[2] === '출석') { cnt++; tot[i]++; return '<td class="o"' + t + '>O</td>'; }
@@ -3573,11 +3599,12 @@ VIEWS.sheet = function (p) {
     }).join('');
     body += '<tr class="clk" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + esc(s.이름) + (s.상태 !== '재적' ? ' <span class="muted">(' + esc(s.상태) + ')</span>' : '') +
       ((nb[s.ID] || []).length ? '<button class="nbtn" title="최근 면담" onclick="event.stopPropagation();noteModal(\'' + s.ID + '\')">' + ic('chat') + '</button>' : '') + '</td>' + cells +
-      '<td><b>' + cnt + '</b></td><td>' + Math.round(cnt / dl.length * 100) + '%</td></tr>';
+      '<td><b>' + cnt + '</b></td><td>' + (days ? Math.round(cnt / days * 100) + '%' : '-') + '</td></tr>';
   });
-  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { return '<th>' + shortD(d) + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
+  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { return '<th' + (missD[d] ? ' class="ms" title="출석을 안 넣은 반이 있어요"' : '') + '>' + shortD(d) + (missD[d] ? ' ⚠' : '') + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
   var tfoot = '<tr><td class="c1"></td><td class="c2">출석 합계</td>' + tot.map(function (n) { return '<td>' + n + '</td>'; }).join('') + '<td colspan="2">' + list.length + '명</td></tr>';
-  return head + '<p class="muted" style="margin:0">O = 출석 · 빨간 칸 = 결석 (· 은 결석 이유 있음, 마우스를 올리면 보여요) · 이름을 누르면 학생 정보 · 말풍선을 누르면 최근 면담</p>' +
+  return head + '<p class="muted" style="margin:0">O = 출석 · 빨간 칸 = 결석 (· 은 결석 이유 있음, 마우스를 올리면 보여요) · <span class="lg-ms"></span> ? = 그 반이 그날 출석을 안 넣음 · 이름을 누르면 학생 정보 · 말풍선을 누르면 최근 면담</p>' +
+    (missL.length ? '<div class="missbox">⚠ <b>출석을 안 넣은 주일 ' + missL.length + '번</b> (반 전체가 비어 있어요 · 출석률에서는 빼고 셈)<br>' + missL.join('<br>') + '</div>' : '') +
     (isWide() ? '' : '<div class="hint">PC나 태블릿에서 [PC 넓게 보기]로 보면 한눈에 보여요. 휴대폰에서는 옆으로 밀어서 보세요.</div>') +
     '<div class="tblwrap"><table class="tbl"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + tfoot + '</tfoot></table></div>';
 };
@@ -4611,7 +4638,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261129120314';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261129171249';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

@@ -3977,7 +3977,7 @@ function blForm(d, date) {
     '<div class="bl-aibox">' + (ai.has ? (BL_AIBUSY ? '<button class="btn" disabled>' + ic('bulb') + ' AI가 쓰는 중… (다른 화면을 써도 돼요)</button>' : '<button class="btn" onclick="blAi()">' + ic('bulb') + ' AI로 초안 만들기</button>') : '') +
       '<button class="btn light" onclick="blAiCopy()">' + ic('share') + ' AI에게 부탁할 글 복사</button>' +
       '<button class="btn light" onclick="blAiPaste()">' + ic('doc') + ' AI 답 붙여넣기</button>' +
-      '<p class="muted" style="margin:.2rem 0 0;font-size:.82rem">' + (ai.has ? '[AI로 초안 만들기]를 누르면 설교 제목 · 본문 · 찬양 콘티 · 절기(글만)로 말씀 묵상 세 칸과 찬양 묵상까지 짧게 채워요 (구글 Gemini).' : '복사한 글을 ChatGPT · Gemini · Claude 앱에 붙여넣고, 받은 답을 [AI 답 붙여넣기]에 넣으면 칸이 채워져요.') +
+      '<p class="muted" style="margin:.2rem 0 0;font-size:.82rem">' + (ai.has ? '[AI로 초안 만들기]를 누르면 설교 제목 · 본문 · 찬양 콘티 · 절기(글만)로 말씀 묵상 세 칸과 찬양 묵상, 그리고 비어 있는 지난주 설교 요약 · 묵상까지 짧게 채워요 (구글 Gemini).' : '복사한 글을 ChatGPT · Gemini · Claude 앱에 붙여넣고, 받은 답을 [AI 답 붙여넣기]에 넣으면 칸이 채워져요.') +
       (ai.admin ? ' <a href="#" onclick="blAiSetup();return false">' + (ai.has ? 'AI 연결 설정' : 'AI 자동 연결하기') + '</a>' : '') + '</p></div>' +
     '<p class="muted" style="margin:.5rem 0 0;font-size:.8rem">학생들이 금방 읽도록 칸마다 1~2문장이면 충분해요.</p>' +
     T('묵상_성경', '성경 · 본문 이야기', '무슨 일이 있었는지 1~2문장') + T('묵상_신학', '배경 · 의미 (신학 · 역사)', '그때 그곳 + 이 말씀이 알려 주는 것, 2문장') +
@@ -4024,7 +4024,10 @@ function blSave() {
 function blAiIn() {
   var v = function (k) { var el = $('bl_' + k); return el ? el.value.trim() : ''; };
   var d = S.params._data, date = S.params.date || nextSunday(), c = (d['찬양콘티'] || []).filter(function (x) { return x.날짜 === date; })[0];
-  return { title: v('설교제목'), verse: v('본문'), memo: v('본문말씀'), season: lcInfo(date).label, songs: c ? blSongs(c.내용).map(function (s) { return s[0] + (s[1] ? '(헌금 찬양)' : ''); }).join(', ') : '', note: c ? String(c.묵상 || c.비고 || '').trim() : '' };
+  var pv = (d['주보'] || []).filter(function (x) { return x.날짜 < date; }).sort(function (a, b) { return a.날짜 < b.날짜 ? 1 : -1; })[0], prev = null;
+  if (pv) prev = { title: pv.설교제목 || '', verse: pv.본문 || '', word: pv.본문말씀 || '', one: pv.한마디 || '', qs: pv.나눔질문 || '', help: pv.나눔도움 || '',
+    sum: $('bl_prevsum') ? v('prevsum') : String(pv.설교요약 || '').trim(), med: $('bl_prevmed') ? v('prevmed') : String(pv.설교묵상 || '').trim() };
+  return { prev: prev, title: v('설교제목'), verse: v('본문'), memo: v('본문말씀'), season: lcInfo(date).label, songs: c ? blSongs(c.내용).map(function (s) { return s[0] + (s[1] ? '(헌금 찬양)' : ''); }).join(', ') : '', note: c ? String(c.묵상 || c.비고 || '').trim() : '' };
 }
 /* ---------- 설교 · 공과 자료(PDF · 사진 · 글) → 칸 채우기 (AI 없이 이 기기에서 읽음) ----------
    PDF: 글자가 들어 있는 PDF 는 바로 읽고(pdf.js), 스캔본이면 글자 인식 · 사진: 글자 인식(Tesseract.js, 한국어) · 읽은 글은 확인 · 고친 뒤 칸에 넣음 */
@@ -4215,7 +4218,9 @@ function blAiNorm(o) {
 function blAiFill(o) {
   o = blAiNorm(o);
   if (o.신학 && $('bl_묵상_역사')) $('bl_묵상_역사').value = '';
-  var n = 0; [['성경', '묵상_성경'], ['신학', '묵상_신학'], ['역사', '묵상_역사'], ['적용', '묵상_적용'], ['찬양', '묵상_찬양']].forEach(function (x) { var el = $('bl_' + x[1]); if (el && o[x[0]]) { el.value = o[x[0]]; n++; } });
+  var n = 0;
+  [['지난요약', 'prevsum'], ['지난묵상', 'prevmed']].forEach(function (x) { var el = $('bl_' + x[1]); if (el && o[x[0]] && !el.value.trim()) { el.value = o[x[0]]; n++; } });   // 지난주 칸은 비어 있을 때만
+  [['성경', '묵상_성경'], ['신학', '묵상_신학'], ['역사', '묵상_역사'], ['적용', '묵상_적용'], ['찬양', '묵상_찬양']].forEach(function (x) { var el = $('bl_' + x[1]); if (el && o[x[0]]) { el.value = o[x[0]]; n++; } });
   return n;
 }
 /* 주보 AI 초안: 뒤에서 만들고(앱은 계속 쓸 수 있음), 끝나면 알림. 다른 화면에 있으면 BL_AIP 에 두었다가 [내용 입력]을 열 때 넣음 */
@@ -4236,6 +4241,8 @@ function blAi() {
       return;
     }
     var m = {}, n2 = 0; o = blAiNorm(o); if (o.신학) m.묵상_역사 = '';
+    if (p.prev && !p.prev.sum && o.지난요약) { m._prevsum = o.지난요약; n2++; }
+    if (p.prev && !p.prev.med && o.지난묵상) { m._prevmed = o.지난묵상; n2++; }
     [['성경', '묵상_성경'], ['신학', '묵상_신학'], ['역사', '묵상_역사'], ['적용', '묵상_적용'], ['찬양', '묵상_찬양']].forEach(function (x) { if (o && o[x[0]]) { m[x[1]] = o[x[0]]; n2++; } });
     if (!n2) { toast('⚠ 주보 AI 답을 칸에 맞추지 못했어요 · 다시 눌러 주세요', 6000); return; }
     BL_AIP[date] = m;
@@ -4253,7 +4260,16 @@ function blAiPrompt(p) {
     '[성경] 본문에서 무슨 일이 있었는지 1~2문장.', '[배경] 그때 그곳의 배경과 이 말씀이 하나님 · 예수님에 대해 알려 주는 핵심을 함께 2문장 (개혁주의 장로교 관점, 확실한 사실만).',
     '[적용] 고등학생이 이번 주에 해 볼 구체적인 한 가지를 1문장.',
     '[찬양] ' + (p.songs ? '찬양 곡들이 어떤 고백인지 오늘 말씀과 이어서 1~2문장 (가사 인용 없이).' + (p.note ? ' 찬양 인도자의 묵상을 중심으로 짧게 다듬어 줘.' : '') : '말씀을 기억하며 찬양하는 마음을 1문장.'), '',
-    '형식: 각 칸을 [성경] [배경] [적용] [찬양] 으로 시작하고 다른 말은 붙이지 마. 전체 300자 안쪽으로.'].filter(function (x, i, a) { return x !== '' || (a[i - 1] !== ''); }).join('\n');
+    '형식: 각 칸을 [성경] [배경] [적용] [찬양] 으로 시작하고 다른 말은 붙이지 마. 이 네 칸은 합쳐서 300자 안쪽으로.'].concat(blAiPrevPart(p)).filter(function (x, i, a) { return x !== '' || (a[i - 1] !== ''); }).join('\n');
+}
+/** 지난주 설교 → [지난요약] [지난묵상] 부탁 (빈 칸만 · Code.gs aiPrevPart_ 와 같은 내용) */
+function blAiPrevPart(p) {
+  var v = p.prev || {}; if ((!v.title && !v.verse) || (v.sum && v.med)) return [];
+  return ['', '--- 지난주 설교 (주보 "지난주 말씀 다시 보기"용) ---', '지난주 설교 제목: ' + (v.title || '(없음)'), '지난주 성경 본문: ' + (v.verse || '(없음)'),
+    v.word ? '지난주 본문 말씀: ' + v.word : '', v.one ? '지난주 오늘의 한마디: ' + v.one : '', v.qs ? '지난주 나눔 질문: ' + v.qs : '', v.help ? '지난주 나눔 도움말(설교 내용): ' + String(v.help).slice(0, 1500) : '',
+    v.sum ? '지난주 설교 요약(이미 있음): ' + v.sum : '',
+    !v.sum ? '[지난요약] 지난주 설교의 핵심을 2~3문장으로 요약 (자료에 있는 내용만).' : '', !v.med ? '[지난묵상] 지난주 말씀을 한 주 동안 되새길 짧은 글 1문장 + 실천 한 가지 1문장.' : '',
+    '', '지난주 칸도 [지난요약] [지난묵상] 으로 시작해 줘 (부탁한 칸만).'];
 }
 function blAiCopy() {
   var p = blAiIn(); if (!p.title && !p.verse) { toast('설교 제목이나 본문을 먼저 써 주세요'); return; }
@@ -4265,7 +4281,7 @@ function blAiPaste() {
     '<button class="btn" style="margin-top:.7rem" onclick="blAiPasteGo()">칸에 넣기</button>');
 }
 function blAiPasteGo() {
-  var t = ($('bl_paste') || {}).value || '', keys = ['성경', '배경', '신학', '역사', '적용', '찬양', '설교제목', '본문', '한마디', '나눔질문', '나눔도움', '설교요약', '설교묵상'], o = {};
+  var t = ($('bl_paste') || {}).value || '', keys = ['성경', '배경', '신학', '역사', '적용', '찬양', '지난요약', '지난묵상', '설교제목', '본문', '한마디', '나눔질문', '나눔도움', '설교요약', '설교묵상'], o = {};
   keys.forEach(function (k) {
     var re = new RegExp('\\[\\s*' + k + '\\s*\\]([\\s\\S]*?)(?=\\[\\s*(?:' + keys.join('|') + ')\\s*\\]|$)');
     var m = re.exec(t); o[k] = m ? m[1].replace(/^[\s:：\-]+/, '').replace(/\*\*/g, '').trim() : '';
@@ -4638,7 +4654,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261129171249';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261205174043';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

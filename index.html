@@ -2367,6 +2367,7 @@ function tyFields(t, can) {
 }
 VIEWS.admTeachers = function () {
   if (!S.params._data) { call('getTeachers').then(function (d) { S.params._data = d; render(); }); return topbar('선생님 · 권한') + '<div class="empty load">불러오는 중…</div>'; }
+  if (S.params.add && !S.params._added) { S.params._added = 1; var an = S.params.add; setTimeout(function () { teacherForm(''); $('t_이름').value = an; if (S.params.clergy) $('t_직분').value = '목사'; }, 0); }
   var rows = S.params._data.map(function (t) {
     return '<button class="list-item" onclick="teacherForm(\'' + esc(t.이름) + '\')"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b> <span class="muted">' + esc(t.직분 || '') + '</span> ' + roleBadge(t.권한) +
       ((t.점검 || []).length ? ' <span class="badge r">점검 ' + t.점검.length + '</span>' : '') +
@@ -2386,6 +2387,7 @@ function teacherForm(name) {
   var f = function (k, ph, type) { return '<label>' + k + '</label><input id="t_' + k + '" type="' + (type || 'text') + '" value="' + esc(t[k] || '') + '" placeholder="' + (ph || '') + '">'; };
   modal('<h2>' + (name ? '선생님 정보' : '선생님 추가') + '</h2>' + f('이름') +
     '<div class="row"><div>' + f('직분', '집사, 권사, 청년…') + '</div><div>' + '<label>역할</label><input id="t_역할" value="' + esc(roleOnly(t.역할)) + '" placeholder="총무, 회계 (여러 개는 쉼표로)">' + '</div></div>' +
+    '<p class="muted" style="margin:.3rem 0 0;font-size:.8rem">' + ic('org') + ' 조직표와 이어져 있어요. 직분이 목사 · 전도사 · 강도사면 \'교역자\' 칸에, 역할에 부장 · 총무 · 회계 · 서기 등을 적으면 그 칸에 들어가요.</p>' +
     ((t.역할들 || []).length ? '<div class="hint" style="margin-top:.35rem"><b>맡은 역할 ' + t.역할들.length + '개</b>: ' + t.역할들.map(esc).join(' · ') + '<br><small>담당반 · 조직표 · 찬양팀 · 찬양 인도 · 임역원에서 이름으로 모아요</small></div>' : '') +
     (t.점검 || []).map(function (w) { return '<div class="hint warn" style="margin-top:.35rem">' + esc(w.m) + '</div>'; }).join('') +
     '<div class="row"><div><label>담당반</label><select id="t_담당반">' + clsOpts + '</select></div><div style="flex:0 0 8rem"><label>자리</label><select id="t_자리"><option>담임</option><option' + (tPos(t) === '부담임' ? ' selected' : '') + '>부담임</option></select></div></div>' +
@@ -2402,13 +2404,13 @@ function saveTeacher(orig) {
   if (o.시작연도 && o.끝연도 && o.시작연도 > o.끝연도) { toast('시작 연도가 끝 연도보다 늦어요'); return; }
   if (!o.이름) { toast('이름을 써 주세요'); return; }
   call('saveTeacher', o).then(function () {
-    closeModal(); S.params._data = null; render(); toast('저장했어요');
+    delete CACHE.org; closeModal(); S.params._data = null; render(); toast('저장했어요');
     reloadBoot().then(function () { if (orig === S.user && o.이름 !== orig) { toast('이름이 바뀌어 다시 로그인해 주세요'); logout(true); } });
   });
 }
 function delTeacher(name) {
   if (!confirm(callName(name) + '을 ' + S.boot.year + '년 명단에서 삭제할까요?')) return;
-  call('deleteTeacher', { name: name }).then(function () { closeModal(); S.params._data = null; render(); reloadBoot(); toast('삭제했어요'); });
+  call('deleteTeacher', { name: name }).then(function () { delete CACHE.org; closeModal(); S.params._data = null; render(); reloadBoot(); toast('삭제했어요'); });
 }
 
 /* ---- 반 편성 · 담임 배정 ---- */
@@ -2874,13 +2876,15 @@ function saveRowForm() {
   if (!o.ID && RF.tab !== '찬양인도') o.ID = newId(PFX[RF.tab] || 'X');
   var d = S.params._data, list = Array.isArray(d) ? d : (d[RF.tab] = d[RF.tab] || []);
   upsertLocal(list, o, RF.tab === '찬양인도' ? '월' : 'ID');
-  enqueue('saveTabRow', { tab: RF.tab, row: o });
+  if (RF.tab === '조직') call('saveTabRow', { tab: '조직', row: o }, 'silent').then(function () { delete CACHE.org; S.params._data = null; reloadBoot().then(render); });
+  else enqueue('saveTabRow', { tab: RF.tab, row: o });
   closeModal(); render(); toast('저장했어요'); if (RF.after) RF.after();
 }
 function delRowForm() {
   if (!confirm('이 항목을 삭제할까요?')) return;
   var d = S.params._data; removeLocal(Array.isArray(d) ? d : d[RF.tab], RF.id);
-  enqueue('deleteTabRow', { tab: RF.tab, id: RF.id });
+  if (RF.tab === '조직') call('deleteTabRow', { tab: '조직', id: RF.id }, 'silent').then(function () { delete CACHE.org; reloadBoot(); });
+  else enqueue('deleteTabRow', { tab: RF.tab, id: RF.id });
   closeModal(); render(); toast('삭제했어요');
 }
 function loadingView(title) { return topbar(title) + '<div class="empty load">불러오는 중…</div>'; }
@@ -2933,7 +2937,7 @@ VIEWS.org = function () {
   var person = function (r) {
     return '<button class="node" ' + (ed ? 'onclick="orgForm(\'' + r.ID + '\')"' : '') + '><small>' + esc(r.역할) + '</small><b>' + (names(r.담당).map(esc).join(', ') || '<span class="muted">미정</span>') + '</b>' + (r.비고 ? '<em>' + esc(r.비고) + '</em>' : '') + '</button>';
   };
-  // 맨 위: 섬김이(교역자·부장·총무…)
+  // 맨 위: 섬김이(교역자·부장·총무…) — 선생님 정보와 이어져 있음 (서버 syncOrgFromTeachers_)
   var lead = gmap['섬김이'] || [];
   var chief = lead.filter(function (r) { return /교장/.test(r.역할); });
   var top = lead.filter(function (r) { return chief.indexOf(r) < 0 && /교역자|목사|전도사/.test(r.역할); });
@@ -2948,7 +2952,7 @@ VIEWS.org = function () {
   html += '<h3 class="org-h">반 담임</h3><div class="org-grid">' + cls.map(function (c) {
     var tt = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }), hd = tt.filter(function (t) { return tPos(t) === '담임'; }), sb = tt.filter(function (t) { return tPos(t) === '부담임'; });
     var nm = tt.length ? (hd.length ? hd.map(function (t) { return esc(t.이름); }).join(', ') : '') + (sb.length ? (hd.length ? '<br>' : '') + '<small style="font-weight:600">부담임 ' + sb.map(function (t) { return esc(t.이름); }).join(', ') + '</small>' : '') : esc(c.담임교사 || '');
-    return '<div class="node"><small>' + (c.통합 ? esc(c.통합) + ' 통합 · ' + esc(c.반) : esc(c.반) + (CLS_RE.test(c.반) ? '반' : '')) + (c.성별 ? ' · ' + esc(c.성별) : '') + '</small><b>' + (nm || '<span class="muted">미배정</span>') + '</b></div>';
+    return '<div class="node"><small>' + cLabel(c.반) + (c.성별 && !c.통합 ? ' · ' + esc(c.성별) : '') + '</small><b>' + (nm || '<span class="muted">미배정</span>') + '</b></div>';
   }).join('') + '</div>';
   // 팀들
   groups.filter(function (g) { return g !== '섬김이'; }).forEach(function (g) {
@@ -2956,17 +2960,38 @@ VIEWS.org = function () {
   });
   var known = {}; S.boot.teachers.forEach(function (t) { known[t.이름] = 1; });
   var odd = []; rows.forEach(function (r) { names(r.담당).forEach(function (n) { if (!known[n] && odd.indexOf(n) < 0) odd.push(n); }); });
-  if (ed && odd.length) html = '<div class="hint warn" style="margin-top:.6rem">선생님 명단에 없는 이름: <b>' + odd.map(esc).join(', ') + '</b><br><small>오타라면 고쳐 주세요. 명단의 이름과 같아야 선생님별 역할에 함께 모여요.</small></div>' + html;
-  return topbar('조직표') + '<p class="muted" style="margin:.7rem 0 0">' + esc(S.boot.year) + '년 고등부 섬김 · 역할 분담' + (ed ? ' · 칸을 누르면 고칠 수 있어요' : '') + '</p>' + html +
+  if (ed && odd.length) html = '<div class="hint warn" style="margin-top:.6rem"><b>' + esc(S.boot.year) + '년 선생님 명단에 없는 이름</b><br><small>지난해 분이면 빼고, 새로 오신 분이면 선생님으로 추가해 주세요. 오타라면 칸을 눌러 고쳐 주세요.</small>' +
+    odd.map(function (n) {
+      var cl = rows.some(function (r) { return r.역할 === '교역자' && names(r.담당).indexOf(n) >= 0; });
+      return '<div class="row" style="align-items:center;margin-top:.4rem;gap:.4rem"><b style="flex:1">' + esc(n) + '</b>' +
+        '<button class="btn light small" style="width:auto" onclick="go(\'admTeachers\',{add:\'' + esc(n) + '\'' + (cl ? ',clergy:1' : '') + '})">선생님으로 추가</button>' +
+        '<button class="btn light small" style="width:auto" onclick="orgDropName(\'' + esc(n) + '\')">조직표에서 빼기</button></div>';
+    }).join('') + '</div>' + html;
+  return topbar('조직표') + '<p class="muted" style="margin:.7rem 0 0">' + esc(S.boot.year) + '년 고등부 섬김 · 역할 분담' + (ed ? ' · 칸을 누르면 고칠 수 있어요' : '') + '</p>' +
+    (lead.length ? '<p class="muted" style="margin:.3rem 0 0;font-size:.8rem">' + ic('org') + ' 교역자 · 부장 · 총무 · 회계 · 서기 같은 섬김이 칸은 선생님 정보와 이어져 있어요. 한쪽을 고치면 다른 쪽도 바뀌어요.</p>' : '') + html +
     (ed ? '<button class="btn" style="margin-top:1rem" onclick="orgForm(\'\')">+ 역할 추가</button>' : '');
 };
+/** 명단에 없는 이름을 조직표 모든 칸에서 뺌 */
+function orgDropName(n) {
+  if (!confirm(n + ' 님을 ' + S.boot.year + '년 조직표에서 뺄까요?')) return;
+  var nl = function (s) { return String(s || '').split(/[,，、/]+/).map(function (x) { return x.trim(); }).filter(Boolean); };
+  var jobs = [];
+  S.params._data.forEach(function (r) {
+    var L = nl(r.담당); if (L.indexOf(n) < 0) return;
+    r.담당 = L.filter(function (x) { return x !== n; }).join(', ');
+    jobs.push(call('saveTabRow', { tab: '조직', row: { ID: r.ID, 담당: r.담당 } }, 'silent'));
+  });
+  render();
+  Promise.all(jobs).then(function () { delete CACHE.org; reloadBoot(); toast('뺐어요'); });
+}
+var ORG_LEAD = ['교역자', '부장', '총무', '부총무', '회계', '부회계', '서기'];
 function orgForm(id) {
   var r = id ? S.params._data.filter(function (x) { return x.ID === id; })[0] : { 구분: '', 순서: String(S.params._data.length + 1) };
   var groups = S.params._data.map(function (x) { return x.구분; }).filter(function (g, i, a) { return g && a.indexOf(g) === i; });
   rowForm('조직', r, [
     { k: '구분', label: '구분 (예: 섬김이, 예배팀, 홍보팀)', list: groups.length ? groups : ['섬김이', '예배팀', '홍보팀'] },
     { k: '역할', label: '역할', ph: '예) 음향, 헌금계수' },
-    { k: '담당', label: '담당 선생님 (여러 명은 쉼표로)', ph: '예) 김성현, 왕현우', list: S.boot.teachers.map(function (t) { return t.이름; }) },
+    { k: '담당', label: '담당 선생님 (여러 명은 쉼표로)' + ((r.구분 === '섬김이' || ORG_LEAD.indexOf(r.역할) >= 0) && !/교장/.test(r.역할 || '') ? (r.역할 === '교역자' ? ' · 교역자는 선생님 정보의 직분(목사 · 전도사 · 강도사)으로 채워져요' : ' · 선생님 정보의 \'역할\'에도 함께 들어가요') : ''), ph: '예) 김성현, 왕현우', list: S.boot.teachers.map(function (t) { return t.이름; }) },
     { k: '비고', label: '비고' },
     { k: '순서', label: '보이는 순서 (숫자)', type: 'number' }
   ], id ? '역할 고치기' : '역할 추가');
@@ -4716,7 +4741,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261206225338';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261206230141';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

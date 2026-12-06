@@ -65,6 +65,22 @@ svg.ic{width:1.25em;height:1.25em;flex:none;display:block}
 .wchips button{min-height:2.3rem;padding:0 .85rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-weight:700;color:var(--ink)}
 .wchips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .stu-ok{text-align:center;padding:1.4rem 1rem}
+.gmap{height:260px;border-radius:14px;border:1.5px solid var(--line);margin-top:.6rem;background:#eef2f7;overflow:hidden;position:relative;z-index:0}
+.gmap.tall{height:330px}
+.gpin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e5484d;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.gme{width:18px;height:18px;border-radius:50%;background:#2f80ed;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,237,.25)}
+.gdist{margin-top:.5rem;font-weight:800}
+.gdist.ok{color:var(--ok)}.gdist.no{color:var(--no)}
+.ppl-g{margin:1rem 0 .35rem;font-size:1.02rem}
+.ppl-c{padding:.7rem .85rem}
+.ppl-c h4{margin:0;font-size:1rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.ppl-c h4 small{font-weight:600;color:var(--sub);font-size:.82rem}
+.ppl-c.me{border:2px solid var(--navy)}
+.pchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:.45rem}
+.pchips span{padding:.22rem .6rem;border-radius:999px;background:#f1f4f9;font-weight:700;font-size:.9rem}
+.pchips span.me{background:var(--navy);color:#fff}
+.pchips span small{font-weight:600;color:var(--sub);margin-left:.2rem;font-size:.75rem}
+.pchips span.t{background:#fff4e0}
 .stu-ok .big{font-size:2.6rem;line-height:1;color:var(--ok);font-weight:900;margin-bottom:.4rem}
 .fsseg .f0{font-size:12px}.fsseg .f1{font-size:15px}.fsseg .f2{font-size:19px}
 .tools{align-items:center;justify-content:flex-end}.tools .fs-lb{font-size:13px;font-weight:700;color:var(--sub);margin-right:2px}.tools .pcbtn{height:34px}
@@ -4653,7 +4669,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261205181518';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261206213238';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4965,6 +4981,8 @@ VIEWS.stuHome = function () {
     tile('stuBulletin', 'book', 't-peach', '주보 보기', '이번 주 말씀 · 찬양 · 묵상') +
     tile('stuCheck', 'usercheck', 't-lime', done ? '오늘 출석 완료 ✓' : '출석 체크', done ? esc(done.시각) + ' · ' + esc(done.종류) : '교회 근처에서 버튼 한 번') +
     tile('stuLog', 'pray', 't-lilac', '다른 예배 기록', '새벽기도 · 수요예배 · 금요기도회 …') +
+    tile('stuPeople', 'people', 't-sky', '우리 고등부', '반별 친구 · 선배 · 후배 · 선생님') +
+    tile('stuMe', 'user', 't-rose', '내 정보', '전화번호 · 생일 · 학교 직접 고치기') +
     '</div>' + stuMineList(mine, '내 기록') +
     '<button class="btn light" style="margin-top:1rem" onclick="logout()">' + ic('logout') + ' 로그아웃</button>' + verLine('margin-top:1.2rem');
 };
@@ -5008,14 +5026,42 @@ VIEWS.stuCheck = function (p) {
     '<button class="btn" onclick="stuCheckGo()"' + (p.busy ? ' disabled' : '') + '>' + ic('usercheck') + (p.busy ? ' 위치 확인 중…' : ' 지금 출석 체크하기') + '</button>' +
     (p.err ? '<div class="hint warn" style="margin-top:.7rem">' + esc(p.err) + '</div>' : '') +
     '<p class="muted" style="font-size:.8rem;margin:.7rem 0 0">처음 한 번 "위치 사용"을 물어보면 [허용]을 눌러 주세요. 위치는 출석 확인에만 쓰고, 기록에는 교회까지의 거리만 남아요.</p></div>';
+  var ch = S.stu.church && typeof S.stu.church === 'object' ? S.stu.church : null;
+  if (ch) {
+    body += '<div class="card" style="margin-top:.7rem"><b>지도에서 내 위치 보기</b><div id="sc_map" class="gmap"></div>' +
+      '<div id="sc_dist" class="gdist muted">' + (p.me ? stuDistTxt(p.me) : '빨간 원 안에 있으면 출석 체크가 돼요') + '</div>' +
+      '<button class="btn light small" style="margin-top:.5rem" onclick="stuWhere()">' + ic('user') + ' 내 위치 찾기</button>' +
+      (ch.addr ? '<p class="muted" style="font-size:.8rem;margin:.5rem 0 0">목민교회 · ' + esc(ch.addr) + '</p>' : '') + '</div>';
+    setTimeout(function () { gMap({ id: 'sc_map', lat: ch.lat, lng: ch.lng, r: ch.r }).then(function () { if (p.me && S.params === p) gMe(p.me.lat, p.me.lng, p.me.acc, true); }); }, 0);
+  }
   return topbar('출석 체크') + body + stuMineList(mine.filter(function (r) { return r.종류 !== '다른 예배'; }), '내 출석 기록');
 };
+function stuDistTxt(me) {
+  var ch = S.stu.church; if (!ch || !ch.lat) return '';
+  var d = gDist(me.lat, me.lng, ch.lat, ch.lng), ok = d - Math.min(me.acc || 0, 150) <= ch.r;
+  return '<span class="' + (ok ? 'ok' : 'no') + '">교회까지 약 ' + fmtM(d) + (ok ? ' · 출석 체크할 수 있어요 ✓' : ' · 아직 멀어요 (' + fmtM(ch.r) + ' 안이면 돼요)') + '</span>';
+}
+/** 지도에 내 위치 (위치는 이 기기에서만 쓰고 보내지 않음) */
+function stuWhere() {
+  var P = S.params;
+  if (!navigator.geolocation) { toast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+  var el = $('sc_dist'); if (el) el.innerHTML = '위치 찾는 중…';
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    P.me = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+    if (S.params !== P) return;
+    gMe(P.me.lat, P.me.lng, P.me.acc, true);
+    var e2 = $('sc_dist'); if (e2) { e2.className = 'gdist'; e2.innerHTML = stuDistTxt(P.me); }
+  }, function (er) {
+    var e3 = $('sc_dist'); if (e3) e3.innerHTML = er && er.code === 1 ? '위치 사용이 꺼져 있어요. 이 사이트의 위치 사용을 허용해 주세요.' : '위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+}
 function stuCheckGo() {
   var P = S.params; if (P.busy) return;
   if (!navigator.geolocation) { P.err = '이 기기에서는 위치를 쓸 수 없어요.'; render(); return; }
   P.busy = true; P.err = ''; render();
   var again = function () { if (S.params === P) render(); };
   navigator.geolocation.getCurrentPosition(function (pos) {
+    P.me = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
     call('stuCheck', { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }, 'silent').then(function (r) {
       P.busy = false; S.stu.mine = r.mine; stuSaveBoot(); again();
       toast(r.already ? '오늘은 이미 출석했어요' : '✓ 출석했어요!', 4000);
@@ -5025,6 +5071,55 @@ function stuCheckGo() {
     P.err = er && er.code === 1 ? '위치 사용이 꺼져 있어요. 브라우저(또는 휴대폰 설정)에서 이 사이트의 위치 사용을 허용한 뒤 다시 눌러 주세요.' : '위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     again();
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+/* 우리 고등부: 반별 친구 · 선생님 · 임원 (이름만 · 연락처 없음) */
+VIEWS.stuPeople = function (p) {
+  if (!S.stuPpl && !p._ld) {
+    p._ld = 1;
+    call('stuPeople', {}, 'silent').then(function (d) { S.stuPpl = d; if (S.view === 'stuPeople') render(); })
+      .catch(function (e) { p._ld = 0; toast((e && e.error) || '인터넷 연결을 확인해 주세요'); });
+  }
+  var d = S.stuPpl; if (!d) return loadingView('우리 고등부');
+  var me = S.stu.me, isMin = function (t) { return /목사|전도사|강도사/.test(t.직분 || '') || /교역자/.test(t.역할 || ''); };
+  var T = d.teachers || [], tChip = function (t) { return '<span class="t">' + esc(t.이름) + (t.직분 ? '<small>' + esc(t.직분) + '</small>' : '') + '</span>'; };
+  var lead = T.filter(isMin), staff = T.filter(function (t) { return !isMin(t) && t.역할 && !/^담임$/.test(t.역할) && !t.담당반; }), rest = T.filter(function (t) { return lead.indexOf(t) < 0 && staff.indexOf(t) < 0; });
+  var html = '<div class="card ppl-c" style="margin-top:.7rem"><h4>' + ic('people') + ' 선생님 <small>' + T.length + '분</small></h4>' +
+    (lead.length ? '<div class="pchips">' + lead.map(tChip).join('') + '</div>' : '') +
+    (staff.length ? '<div class="pchips">' + staff.map(function (t) { return '<span class="t">' + esc(t.이름) + '<small>' + esc(t.역할) + '</small></span>'; }).join('') + '</div>' : '') +
+    (rest.length ? '<div class="pchips">' + rest.map(tChip).join('') + '</div>' : '') + '</div>';
+  if ((d.officers || []).length) html += '<div class="card ppl-c"><h4>' + ic('star') + ' 임원</h4><div class="pchips">' + d.officers.map(function (o) { return '<span class="' + (o.이름 === me.이름 ? 'me' : '') + '">' + esc(o.이름) + '<small>' + esc(o.직책) + '</small></span>'; }).join('') + '</div></div>';
+  var g = '', total = 0;
+  (d.classes || []).forEach(function (c) {
+    var gr = String(c.반).split('-')[0];
+    if (gr !== g) { g = gr; html += '<h3 class="ppl-g">' + (/^\d$/.test(gr) ? gr + '학년' : esc(gr)) + '</h3>'; }
+    total += c.학생.length;
+    html += '<div class="card ppl-c' + (c.반 === me.반 ? ' me' : '') + '"><h4>' + esc(c.반) + '반' + (c.반 === me.반 ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + c.학생.length + '명' + (c.담임.length ? ' · 담임 ' + c.담임.map(esc).join(', ') + ' 선생님' : '') + '</small></h4>' +
+      '<div class="pchips">' + c.학생.map(function (n) { return '<span class="' + (n === me.이름 && c.반 === me.반 ? 'me' : '') + '">' + esc(n) + '</span>'; }).join('') + '</div></div>';
+  });
+  return topbar('우리 고등부') + '<p class="muted" style="margin:.4rem 0 0">' + esc(S.stu.year || '') + '년 목민교회 고등부 · 학생 ' + total + '명 · 선생님 ' + T.length + '분</p>' + html;
+};
+/* 내 정보: 연락처 · 생일 · 학교 · 보호자 (이름 · 반은 선생님께) */
+var STU_ME_F = [['연락처', '내 전화번호', 'tel', '010-0000-0000'], ['생년월일', '생일', 'date', ''], ['학교', '학교', 'text', '예: 화곡고 2학년'], ['보호자', '보호자 (부모님 성함)', 'text', ''], ['보호자연락처', '보호자 전화번호', 'tel', '010-0000-0000']];
+VIEWS.stuMe = function (p) {
+  if (!p._d && !p._ld) {
+    p._ld = 1;
+    call('stuMe', {}, 'silent').then(function (d) { p._d = d; if (S.params === p) render(); })
+      .catch(function (e) { p._ld = 0; toast((e && e.error) || '인터넷 연결을 확인해 주세요'); });
+  }
+  var d = p._d; if (!d) return loadingView('내 정보');
+  var f = function (x) { return '<label>' + x[1] + '</label><input id="sm_' + x[0] + '" type="' + x[2] + '" value="' + esc(d[x[0]] || '') + '" placeholder="' + x[3] + '"' + (x[2] === 'tel' ? ' inputmode="tel"' : '') + '>'; };
+  return topbar('내 정보') + '<div class="card" style="margin-top:.7rem"><div class="list-item" style="padding:0 0 .5rem"><span class="av">' + esc((d.이름 || '?').charAt(0)) + '</span><span class="grow"><b>' + esc(d.이름) + '</b> <span class="muted">' + esc(d.반 || '') + '반</span></span></div>' +
+    f(STU_ME_F[0]) + '<div class="row"><div>' + f(STU_ME_F[1]) + '</div><div style="flex:0 0 7rem">' + luSel('sm_양음력', d.양음력) + '</div></div>' + f(STU_ME_F[2]) + f(STU_ME_F[3]) + f(STU_ME_F[4]) +
+    '<button class="btn" style="margin-top:.8rem" onclick="stuMeSave()"' + (p.busy ? ' disabled' : '') + '>' + (p.busy ? '저장 중…' : '저장') + '</button>' +
+    '<p class="muted" style="font-size:.8rem;margin:.6rem 0 0">이름이나 반이 틀렸으면 담임 선생님께 말씀해 주세요. 내 정보는 선생님들만 볼 수 있어요.</p></div>';
+};
+function stuMeSave() {
+  var P = S.params; if (P.busy) return;
+  var o = {}; STU_ME_F.forEach(function (x) { var el = $('sm_' + x[0]); if (el) o[x[0]] = el.value.trim(); });
+  var lu = $('sm_양음력'); if (lu) o.양음력 = lu.value;
+  P.busy = true; for (var k in o) P._d[k] = o[k]; render();
+  call('stuSaveMe', o, 'silent').then(function (d) { P.busy = false; P._d = d; if (S.params === P) render(); toast('✓ 저장했어요', 3500); })
+    .catch(function (e) { P.busy = false; if (S.params === P) render(); toast('⚠ ' + ((e && e.error) || '인터넷 연결을 확인해 주세요'), 6000); });
 }
 /* 다른 예배 기록 (위치 확인 없음 · 두 달 안) */
 var STU_WS = ['새벽기도', '수요예배', '금요기도회', '주일 대예배', '수련회 · 집회', '다른 교회 예배'];
@@ -5051,6 +5146,53 @@ function stuLogGo() {
     toast('✓ 기록했어요', 3500);
   }).catch(function (e) { P.busy = false; if (S.params === P) render(); toast('⚠ ' + ((e && e.error) || '인터넷 연결을 확인해 주세요'), 6000); });
 }
+/* ---------- 지도 (Leaflet + OpenStreetMap) · 지도를 여는 화면에서만 받아요 ---------- */
+var LEAF_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', LEAF_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+function loadLeaflet() {
+  if (!document.getElementById('leafcss')) { var l = document.createElement('link'); l.id = 'leafcss'; l.rel = 'stylesheet'; l.href = LEAF_CSS; document.head.appendChild(l); }
+  return loadJsOnce(LEAF_JS, function () { return !!window.L; }).catch(function () { throw new Error('지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); });
+}
+var GMAP = null;   // {el, map, church, circle, me, meAcc}
+function gIcon(cls) { return L.divIcon({ className: '', html: '<div class="' + cls + '"></div>', iconSize: [22, 22], iconAnchor: cls === 'gpin' ? [11, 22] : [11, 11] }); }
+/** 지도 그리기 (render 뒤에 불림) · o = {id, lat, lng, r, drag(lat,lng), click} */
+function gMap(o) {
+  var el = $(o.id); if (!el) return Promise.resolve(null);
+  return loadLeaflet().then(function () {
+    el = $(o.id); if (!el) return null;
+    if (GMAP && GMAP.el === el) return GMAP;
+    if (GMAP) { try { GMAP.map.remove(); } catch (e) {} }
+    var has = isFinite(o.lat) && isFinite(o.lng) && (o.lat || o.lng), c = has ? [o.lat, o.lng] : [37.5172, 126.8664];
+    var map = L.map(el, { zoomControl: true, attributionControl: true }).setView(c, has ? 16 : 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    GMAP = { el: el, map: map, church: null, circle: null, me: null, meAcc: null };
+    if (has) gChurch(o.lat, o.lng, o.r, o.drag);
+    if (o.drag) map.on('click', function (e) { gChurch(e.latlng.lat, e.latlng.lng, null, o.drag); o.drag(e.latlng.lat, e.latlng.lng); });
+    setTimeout(function () { map.invalidateSize(); }, 200);
+    return GMAP;
+  });
+}
+function gChurch(lat, lng, r, drag) {
+  if (!GMAP) return; var m = GMAP.map;
+  if (!GMAP.church) {
+    GMAP.church = L.marker([lat, lng], { icon: gIcon('gpin'), draggable: !!drag, title: '교회' }).addTo(m).bindTooltip('목민교회', { direction: 'top', offset: [0, -20] });
+    if (drag) GMAP.church.on('dragend', function () { var q = GMAP.church.getLatLng(); if (GMAP.circle) GMAP.circle.setLatLng(q); drag(q.lat, q.lng); });
+    GMAP.circle = L.circle([lat, lng], { radius: r || 300, color: '#e5484d', weight: 2, fillOpacity: .08 }).addTo(m);
+  } else { GMAP.church.setLatLng([lat, lng]); GMAP.circle.setLatLng([lat, lng]); if (r) GMAP.circle.setRadius(r); }
+  if (r) GMAP.circle.setRadius(r);
+}
+function gMe(lat, lng, acc, fit) {
+  if (!GMAP) return; var m = GMAP.map;
+  if (!GMAP.me) { GMAP.me = L.marker([lat, lng], { icon: gIcon('gme'), title: '내 위치' }).addTo(m).bindTooltip('나', { direction: 'top', offset: [0, -10] }); GMAP.meAcc = L.circle([lat, lng], { radius: acc || 30, color: '#2f80ed', weight: 1, fillOpacity: .1 }).addTo(m); }
+  else { GMAP.me.setLatLng([lat, lng]); GMAP.meAcc.setLatLng([lat, lng]).setRadius(acc || 30); }
+  if (fit && GMAP.church) m.fitBounds(L.latLngBounds([GMAP.church.getLatLng(), [lat, lng]]).pad(.35), { maxZoom: 17 });
+  else if (fit) m.setView([lat, lng], 16);
+}
+function gDist(a1, o1, a2, o2) {
+  var R = 6371000, t = Math.PI / 180, dA = (a2 - a1) * t, dO = (o2 - o1) * t;
+  var h = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(a1 * t) * Math.cos(a2 * t) * Math.sin(dO / 2) * Math.sin(dO / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function fmtM(d) { return d >= 1000 ? (d / 1000).toFixed(1) + 'km' : Math.round(d) + 'm'; }
 /* 구성 관리 → 학생 앱 (테스트): 비밀번호 · 교회 위치 · 기록 보기 */
 VIEWS.admStuApp = function (p) {
   if (!p._data) {
@@ -5058,30 +5200,51 @@ VIEWS.admStuApp = function (p) {
     return loadingView('학생 앱 (테스트)');
   }
   var d = p._data, rows = d.rows || [], today = todayStr();
+  setTimeout(function () { var v = String(d.loc || '').split(','); gMap({ id: 'sa_map', lat: +v[0], lng: +v[1], r: +d.radius || 300, drag: stuPinMoved }); }, 0);
   var tc = rows.filter(function (r) { return r.날짜 === today && r.종류 !== '다른 예배'; }).length;
   var tb = rows.length ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>날짜</th><th>시각</th><th>이름</th><th>반</th><th>종류</th><th>거리</th><th>메모</th></tr></thead><tbody>' + rows.map(function (r) {
     return '<tr><td>' + esc(shortD(r.날짜)) + '</td><td>' + esc(r.시각) + '</td><td class="l"><b>' + esc(r.이름) + '</b></td><td>' + esc(r.반) + '</td><td class="l">' + esc(r.종류 === '다른 예배' ? r.예배 : r.종류) + '</td><td>' + (r.거리 ? esc(r.거리) + 'm' : '') + '</td><td class="note">' + esc(r.메모) + '</td></tr>';
   }).join('') + '</tbody></table></div>' : '<div class="empty">아직 학생 기록이 없어요</div>';
   return topbar('학생 앱 (테스트)') +
-    '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 비밀번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만) · 다른 예배 기록</b>만 할 수 있고, 선생님 자료(명단 · 연락처 · 출석부 · 면담)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
+    '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 비밀번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 다른 친구의 연락처 · 생일과 선생님 자료(출석부 · 면담)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
     '<div class="card"><label>학생 비밀번호 (모든 학생 같음 · 숫자 4자리)</label><input id="sa_pw" inputmode="numeric" maxlength="4" value="' + esc(d.pw) + '">' +
-    '<label>교회 위치 (위도,경도)</label><input id="sa_loc" value="' + esc(d.loc) + '" placeholder="교회에서 아래 버튼을 누르면 채워져요">' +
-    '<div class="row" style="margin-top:.4rem"><button class="btn light small" onclick="stuHereLoc()">지금 내 위치로 채우기</button>' + (d.loc ? '<a class="btn light small" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + encodeURIComponent(d.loc) + '">지도에서 확인</a>' : '') + '</div>' +
-    '<label>출석 인정 거리 (m · 50~3000)</label><input id="sa_r" type="number" min="50" max="3000" step="50" value="' + esc(d.radius) + '">' +
+    '<label>교회 주소 또는 구글 지도 링크</label><div class="row"><input id="sa_addr" value="' + esc(d.addr || '서울특별시 양천구 신월로 270') + '" placeholder="예: 서울특별시 양천구 신월로 270 · 또는 지도 공유 링크"><button class="btn light small" style="flex:0 0 auto" onclick="stuGeoFind()">' + ic('search') + ' 찾기</button></div>' +
+    '<div id="sa_map" class="gmap tall"></div>' +
+    '<p class="muted" style="font-size:.8rem;margin:.35rem 0 0">빨간 핀을 끌거나 지도를 눌러서 교회 위치를 맞춰요. 빨간 원 안이면 출석 체크가 돼요.</p>' +
+    '<label>교회 위치 (위도,경도)</label><input id="sa_loc" value="' + esc(d.loc) + '" placeholder="주소로 찾거나 지도를 누르면 채워져요" onchange="stuLocTyped()">' +
+    '<div class="row" style="margin-top:.4rem"><button class="btn light small" onclick="stuHereLoc()">지금 내 위치로 채우기</button>' + (d.loc ? '<a class="btn light small" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + encodeURIComponent(d.loc) + '">구글 지도에서 보기</a>' : '') + '</div>' +
+    '<label>출석 인정 거리 (m · 50~3000)</label><input id="sa_r" type="number" min="50" max="3000" step="50" value="' + esc(d.radius) + '" oninput="stuRadTyped()">' +
     '<button class="btn" style="margin-top:.7rem" onclick="stuAppSave()">저장</button></div>' +
     '<h3 style="margin:1rem 0 .3rem">학생 기록 <span class="muted" style="font-size:.85rem">오늘 교회 출석 ' + tc + '명 · 최근 ' + rows.length + '건</span></h3>' + tb;
 };
+function stuPinMoved(lat, lng) { var el = $('sa_loc'); if (el) el.value = lat.toFixed(6) + ',' + lng.toFixed(6); }
+function stuSetPin(lat, lng) {
+  stuPinMoved(lat, lng);
+  if (!GMAP) return;
+  gChurch(lat, lng, +($('sa_r') || {}).value || 300, stuPinMoved); GMAP.map.setView([lat, lng], 17);
+}
+function stuLocTyped() { var v = String(($('sa_loc') || {}).value || '').split(','), a = +v[0], o = +v[1]; if (v.length === 2 && isFinite(a) && isFinite(o) && (a || o)) stuSetPin(a, o); }
+function stuRadTyped() { var r = +($('sa_r') || {}).value; if (GMAP && GMAP.circle && r >= 50 && r <= 3000) GMAP.circle.setRadius(r); }
+/** 주소 · 지도 링크 → 핀 (서버가 구글 지오코더로 찾아요) */
+function stuGeoFind() {
+  var q = String(($('sa_addr') || {}).value || '').trim(); if (!q) { toast('주소나 지도 링크를 써 주세요'); return; }
+  call('geoFind', { q: q }).then(function (g) {
+    if (!g) return;
+    stuSetPin(g.lat, g.lng);
+    toast('찾았어요 · 핀이 건물과 맞는지 보고, 다르면 핀을 끌어 맞춘 뒤 [저장]을 눌러 주세요', 6000);
+  }).catch(function () {});
+}
 function stuHereLoc() {
   if (!navigator.geolocation) { toast('이 기기에서는 위치를 쓸 수 없어요'); return; }
   toast('위치를 찾는 중이에요…', 4000);
   navigator.geolocation.getCurrentPosition(function (pos) {
-    var el = $('sa_loc'); if (el) el.value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
+    stuSetPin(pos.coords.latitude, pos.coords.longitude);
     toast('채웠어요 (정확도 약 ' + Math.round(pos.coords.accuracy) + 'm) · [저장]을 눌러 주세요', 5000);
   }, function (er) { toast(er && er.code === 1 ? '위치 사용을 허용해 주세요' : '위치를 찾지 못했어요', 4000); }, { enableHighAccuracy: true, timeout: 15000 });
 }
 function stuAppSave() {
   var P = S.params;
-  call('saveStuApp', { pw: $('sa_pw').value.trim(), loc: $('sa_loc').value.trim(), radius: $('sa_r').value }).then(function (d) { P._data = d; if (S.params === P) render(); toast('저장했어요'); }).catch(function () {});
+  call('saveStuApp', { pw: $('sa_pw').value.trim(), addr: $('sa_addr').value.trim(), loc: $('sa_loc').value.trim(), radius: $('sa_r').value }).then(function (d) { P._data = d; if (S.params === P) render(); toast('저장했어요'); }).catch(function () {});
 }
 
 /* ========================= 회계 ========================= */

@@ -1555,12 +1555,13 @@ function isAdmin() { return S.role === 'admin'; }
 function canWrite() { return isAdmin() ? !S.viewOnly : !S.viewOnly && !(S.boot && S.boot.guest) && !isPastYear(); }
 function students() { return S.boot.students; }
 function stuById(id) { return students().filter(function (s) { return s.ID === id; })[0]; }
-function classNames() { return S.boot.classes.map(function (c) { return c.반; }).filter(function (c) { return /^\d-\d$/.test(c); }); }
+var CLS_RE = /^\d-(\d+|통합)$/;   // 반 이름: 1-1 … · 반배정 전 통합반은 3-통합
+function classNames() { return S.boot.classes.map(function (c) { return c.반; }).filter(function (c) { return CLS_RE.test(c); }); }
 /** 담임 반 (담임이 아니면 '') */
 function homeClass() {
   var t = S.boot.teachers.filter(function (t) { return t.이름 === S.user; })[0];
-  if (t && /^\d-\d$/.test(t.담당반 || '')) return t.담당반;
-  var c = S.boot.classes.filter(function (c) { return /^\d-\d$/.test(c.반) && (c.담임교사 || '').split(/[,\s]+/).indexOf(S.user) >= 0; })[0];
+  if (t && CLS_RE.test(t.담당반 || '')) return t.담당반;
+  var c = S.boot.classes.filter(function (c) { return CLS_RE.test(c.반) && (c.담임교사 || '').split(/[,\s]+/).indexOf(S.user) >= 0; })[0];
   return c ? c.반 : '';
 }
 function myClass() { return homeClass() || classNames()[0]; }
@@ -1576,8 +1577,8 @@ function roleOnly(role) { return withPos(role, ''); }
 function cInfo(cls) { return ((S.boot && S.boot.classes) || []).filter(function (c) { return c.반 === cls; })[0] || { 반: cls }; }
 function cLabel(cls, short) {
   var c = cInfo(cls);
-  if (c.통합) return esc(c.통합) + ' 통합' + (short ? '' : '반') + (c.성별 ? '(' + esc(c.성별) + ')' : '');
-  return esc(cls) + (/^\d-\d+$/.test(cls) ? '반' : '');
+  if (c.통합 || /통합$/.test(cls)) return esc(c.통합 || String(cls).charAt(0) + '학년') + ' 통합' + (short ? '' : '반') + (c.성별 && c.성별 !== '혼성' ? '(' + esc(c.성별) + ')' : '');
+  return esc(cls) + (CLS_RE.test(cls) ? '반' : '');
 }
 
 /* ========================= 빠르게 열기 (캐시) =========================
@@ -2416,8 +2417,8 @@ VIEWS.admClasses = function () {
   var cards = S.boot.classes.map(function (c) {
     var mine = ts.filter(function (t) { return t.담당반 === c.반; }).sort(function (a, b) { return (tPos(a) === '담임' ? 0 : 1) - (tPos(b) === '담임' ? 0 : 1); });
     var n = students().filter(function (s) { return s.반 === c.반 && s.상태 === '재적'; }).length;
-    return '<div class="card"><div style="display:flex;align-items:center;gap:.5rem"><h3 style="flex:1;margin:0">' + esc(c.반) + (/^\d-\d+$/.test(c.반) ? '반' : '') + ' <span class="muted">' + esc(c.성별 || '') + ' · 재적 ' + n + '명</span>' +
-      (c.통합 ? ' <span class="badge w">' + esc(c.통합) + ' 통합반 · 반배정 전</span>' : '') + '</h3>' +
+    return '<div class="card"><div style="display:flex;align-items:center;gap:.5rem"><h3 style="flex:1;margin:0">' + (c.통합 ? cLabel(c.반) : esc(c.반) + (CLS_RE.test(c.반) ? '반' : '')) + ' <span class="muted">' + (c.통합 ? '' : esc(c.성별 || '') + ' · ') + '재적 ' + n + '명' + (c.통합 ? ' (' + ['여', '남'].map(function (g) { return g + ' ' + students().filter(function (s) { return s.반 === c.반 && s.상태 === '재적' && s.성별 === g; }).length; }).join(' · ') + ')' : '') + '</span>' +
+      (c.통합 ? ' <span class="badge w">반배정 전</span>' : '') + '</h3>' +
       '<button class="btn light small" onclick="classMenu(\'' + esc(c.반) + '\')">설정</button></div>' +
       '<div class="chips wrap">' + (mine.map(function (t) {
         return '<button class="chip on" onclick="tSeatMenu(\'' + esc(t.이름) + '\',\'' + esc(c.반) + '\')">' + esc(t.이름) + ' <small style="opacity:.8">' + tPos(t) + '</small></button>';
@@ -2427,7 +2428,7 @@ VIEWS.admClasses = function () {
   var free = ts.filter(function (t) { return !t.담당반; }).map(function (t) { return '<span class="chip">' + esc(t.이름) + '</span>'; }).join('');
   return topbar('반 편성 · 담임 배정') +
     '<div class="hint" style="margin-top:.7rem">[+ 선생님]으로 담임 · 부담임을 배정해요. 한 반에 담임 · 부담임을 여러 명 둘 수 있고, 한 선생님은 한 반만 맡아요. 이름을 누르면 담임 ↔ 부담임 바꾸기 · 배정 해제.</div>' +
-    (S.boot.classes.some(function (c) { return c.통합; }) ? '<div class="hint warm"><b>통합반 (반배정 전)</b> · 같은 학년 반을 하나로 보여 주고, 성별은 그대로 표시해요.<br>반배정이 끝나면 ① 필요하면 [+ 반 추가] ② <a href="#" onclick="go(\'admStudents\');return false">학생 반 배정</a>에서 학생을 옮기고 ③ 반 [설정]에서 \'통합반\'을 끄면 돼요.</div>' : '') +
+    (S.boot.classes.some(function (c) { return c.통합; }) ? '<div class="hint warm"><b>통합반 (반배정 전)</b> · 아직 반을 나누지 않은 학년은 한 반(예: 3-통합)으로 모여 있고, 학생마다 성별이 보여요.<br><b>반배정 하는 법</b> ① [+ 반 추가]로 3-1, 3-2 … 만들기 ② <a href="#" onclick="go(\'admStudents\',{f:\'3-통합\'});return false">학생 반 배정</a>에서 학생마다 반 고르고 [한꺼번에 저장] ③ 담임 · 부담임 배정 ④ 비어 있는 통합반은 [설정] → 이 반 삭제</div>' : '') +
     '<div class="card"><h3>반이 없는 선생님 <span class="muted">' + ts.filter(function (t) { return !t.담당반; }).length + '명</span></h3><div class="chips wrap">' + (free || '<span class="muted">없음</span>') + '</div></div>' +
     '<button class="btn light" onclick="addClass()">+ 반 추가</button>' +
     '<div class="cols">' + cards + '</div>';
@@ -2451,22 +2452,22 @@ function assignT(name, cls, pos) {
   S.boot.teachers.forEach(function (t) { if (t.이름 === name) { t.담당반 = cls; t.역할 = withPos(t.역할, cls ? (pos || tPos(t)) : ''); } });
   S.boot.classes.forEach(function (c) {
     var nm = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }).map(function (t) { return t.이름; }).join(', ');
-    if (nm || /^\d-\d+$/.test(c.반)) c.담임교사 = nm;
+    if (nm || CLS_RE.test(c.반)) c.담임교사 = nm;
   });
   enqueue('assignTeacher', { name: name, 반: cls, 직: pos || '' });
   render(); toast(cls ? name + ' → ' + cls + '반' + (pos ? ' ' + pos : '') : name + ' 배정 해제');
 }
 function addClass() {
-  modal('<h2>반 추가</h2><label>반 이름</label><input id="c_n" placeholder="예) 1-3"><label>구분</label><select id="c_g"><option value="">-</option><option>여</option><option>남</option><option>혼성</option></select>' +
+  modal('<h2>반 추가</h2><label>반 이름</label><input id="c_n" placeholder="예) 1-3 · 반배정 전이면 3-통합"><p class="muted" style="margin:.3rem 0 0;font-size:.8rem">반을 나누기 전 학년은 \'학년-통합\'(예: 3-통합)으로 만들면 한 반으로 모여요.</p><label>구분</label><select id="c_g"><option value="">-</option><option>여</option><option>남</option><option>혼성</option></select>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveClass()">추가</button>');
 }
 function saveClass() {
   var n = $('c_n').value.trim(); if (!n) { toast('반 이름을 써 주세요'); return; }
-  call('saveClass', { 반: n, 성별: $('c_g').value }).then(function (classes) { S.boot.classes = classes; closeModal(); render(); toast(n + '반을 추가했어요'); });
+  call('saveClass', { 반: n, 성별: $('c_g').value }).then(function (classes) { S.boot.classes = classes; closeModal(); render(); toast(cLabel(n) + '을 추가했어요'); });
 }
 function classMenu(cls) {
   var c = S.boot.classes.filter(function (x) { return x.반 === cls; })[0] || {};
-  var gr = /^(\d)-/.exec(cls), tg = gr ? gr[1] + '학년' : '';
+  var tg = '';
   modal('<h2>' + esc(cls) + ' 설정</h2><label>구분</label><select id="c_g">' + ['', '여', '남', '혼성'].map(function (g) { return '<option ' + (g === (c.성별 || '') ? 'selected' : '') + ' value="' + g + '">' + (g || '-') + '</option>'; }).join('') + '</select>' +
     (tg ? '<label class="perm' + (c.통합 ? ' on' : '') + '" style="margin-top:.7rem"><input type="checkbox" id="c_t" value="' + tg + '"' + (c.통합 ? ' checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>' + tg + ' 통합반 (반배정 전)</b><small>' + tg + ' 반들을 하나로 보여 줘요 (성별은 그대로 표시)</small></span></label>' : '') +
     '<button class="btn" style="margin-top:1rem" onclick="saveClassMenu(\'' + esc(cls) + '\')">저장</button>' +
@@ -2498,8 +2499,8 @@ VIEWS.admStudents = function (p) {
   var rows = list.map(function (s) {
     var c = p.ch[s.ID] || {}, v반 = c.반 !== undefined ? c.반 : s.반, v상태 = c.상태 !== undefined ? c.상태 : s.상태;
     var changed = (c.반 !== undefined && c.반 !== s.반) || (c.상태 !== undefined && c.상태 !== s.상태);
-    return '<div class="list-item" style="' + (changed ? 'border-color:var(--warn-c);background:var(--warn-soft)' : '') + '"><span class="grow"><b>' + esc(s.이름) + '</b><br><span class="muted">' + esc(s.학교 || '') + '</span></span>' +
-      '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'반\',this.value)"><option value="">(없음)</option>' + cls.map(function (x) { return '<option ' + (x === v반 ? 'selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
+    return '<div class="list-item" style="' + (changed ? 'border-color:var(--warn-c);background:var(--warn-soft)' : '') + '"><span class="grow"><b>' + esc(s.이름) + '</b>' + (s.성별 ? ' <span class="badge">' + esc(s.성별) + '</span>' : '') + '<br><span class="muted">' + esc(s.학교 || '') + '</span></span>' +
+      '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'반\',this.value)"><option value="">(없음)</option>' + cls.map(function (x) { return '<option value="' + esc(x) + '" ' + (x === v반 ? 'selected' : '') + '>' + (/통합$/.test(x) ? cLabel(x) : esc(x)) + '</option>'; }).join('') + '</select>' +
       '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'상태\',this.value)">' + ['재적', '장결', '타교회', '졸업'].map(function (x) { return '<option ' + (x === v상태 ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>';
   }).join('') || '<div class="empty">학생이 없어요</div>';
   var n = Object.keys(p.ch).length;
@@ -2943,11 +2944,11 @@ VIEWS.org = function () {
       '<div class="org-row">' + mid.map(person).join('') + '</div></div>';
   }
   // 담임 (반 편성에서)
-  var cls = S.boot.classes.filter(function (c) { return c.담임교사 || /^\d-\d+$/.test(c.반); });
+  var cls = S.boot.classes.filter(function (c) { return c.담임교사 || CLS_RE.test(c.반); });
   html += '<h3 class="org-h">반 담임</h3><div class="org-grid">' + cls.map(function (c) {
     var tt = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }), hd = tt.filter(function (t) { return tPos(t) === '담임'; }), sb = tt.filter(function (t) { return tPos(t) === '부담임'; });
     var nm = tt.length ? (hd.length ? hd.map(function (t) { return esc(t.이름); }).join(', ') : '') + (sb.length ? (hd.length ? '<br>' : '') + '<small style="font-weight:600">부담임 ' + sb.map(function (t) { return esc(t.이름); }).join(', ') + '</small>' : '') : esc(c.담임교사 || '');
-    return '<div class="node"><small>' + (c.통합 ? esc(c.통합) + ' 통합 · ' + esc(c.반) : esc(c.반) + (/^\d-\d+$/.test(c.반) ? '반' : '')) + (c.성별 ? ' · ' + esc(c.성별) : '') + '</small><b>' + (nm || '<span class="muted">미배정</span>') + '</b></div>';
+    return '<div class="node"><small>' + (c.통합 ? esc(c.통합) + ' 통합 · ' + esc(c.반) : esc(c.반) + (CLS_RE.test(c.반) ? '반' : '')) + (c.성별 ? ' · ' + esc(c.성별) : '') + '</small><b>' + (nm || '<span class="muted">미배정</span>') + '</b></div>';
   }).join('') + '</div>';
   // 팀들
   groups.filter(function (g) { return g !== '섬김이'; }).forEach(function (g) {
@@ -3166,7 +3167,7 @@ VIEWS.attend = function () {
   var nb = notesBy();
   var rows = list.map(function (s) {
     var on = a.marks[s.ID] === '출석', r = a.reasons[s.ID] || '';
-    var sub = r || (s.상태 !== '재적' ? s.상태 : '');
+    var sub = r || (s.상태 !== '재적' ? s.상태 : '') || (cInfo(s.반).통합 && s.성별 ? s.성별 : '');
     return '<div class="stu ' + (on ? 'p' : '') + '"><button class="tg" onclick="mark(\'' + s.ID + '\')"><span class="ck">' + ic('tick') + '</span><b>' + esc(s.이름) + '</b><small>' + esc(sub) + '</small><span class="st">' + (on ? '출석' : '결석') + '</span></button>' +
       ((nb[s.ID] || []).length ? '<button class="memo nt" onclick="noteModal(\'' + s.ID + '\')">면담</button>' : '') +
       '<button class="memo" onclick="reasonSheet(\'' + s.ID + '\')">메모</button></div>';
@@ -3268,7 +3269,7 @@ VIEWS.students = function (p) {
   var rows = list.map(function (s) {
     var st = s.상태 === '재적' ? '' : ' <span class="badge ' + (s.상태 === '장결' ? 'w' : 'r') + '">' + esc(s.상태) + '</span>';
     var br = stuBrief(s);
-    return '<div class="list-item"><div class="grow" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b> <span class="muted">' + esc(s.반) + '반</span>' + st +
+    return '<div class="list-item"><div class="grow" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b> <span class="muted">' + cLabel(s.반) + (s.성별 ? ' · ' + esc(s.성별) : '') + '</span>' + st +
       (br ? '<span class="sinfo">' + esc(br) + '</span>' : '') + (s.특이사항 ? '<span class="sinfo ex">' + esc(oneLine(s.특이사항)) + '</span>' : '') + notePrev(s, nb) + '</div>' +
       (s.연락처 ? '<a class="call" href="tel:' + tel(s.연락처) + '">' + ic('phone') + '전화</a>' : '') + '</div>';
   }).join('') || '<div class="empty">학생이 없어요</div>';
@@ -3308,7 +3309,7 @@ VIEWS.student = function (p) {
     return topbar('학생 정보') + '<div class="empty load">불러오는 중…</div>';
   }
   var d = S.params._data, s = d.student;
-  var info = [['반', s.반 + '반'], ['상태', s.상태], ['생년월일', s.생년월일 ? s.생년월일 + (isLunar(s) ? ' (음력' + (lunFmt() && /^\d{4}-\d{2}-\d{2}/.test(s.생년월일) ? ' · 다음 생일 ' + shortD(nextBday(s.생년월일.slice(5, 10), true, todayStr())) : '') + ')' : '') : ''], ['학교', s.학교], ['보호자', s.보호자], ['등록일', s.등록일]]
+  var info = [['반', cInfo(s.반).통합 ? cLabel(s.반) : s.반 + '반'], ['성별', s.성별], ['상태', s.상태], ['생년월일', s.생년월일 ? s.생년월일 + (isLunar(s) ? ' (음력' + (lunFmt() && /^\d{4}-\d{2}-\d{2}/.test(s.생년월일) ? ' · 다음 생일 ' + shortD(nextBday(s.생년월일.slice(5, 10), true, todayStr())) : '') + ')' : '') : ''], ['학교', s.학교], ['보호자', s.보호자], ['등록일', s.등록일]]
     .filter(function (x) { return x[1]; }).map(function (x) { return '<div class="irow"><span class="muted">' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
   info = phRow('학생 연락처', s.연락처, s.이름) + phRow('보호자 연락처', s.보호자연락처, (s.보호자 || s.이름 + ' 보호자')) + info;
   var att = d.attendance.slice(0, 20).reverse();
@@ -3336,13 +3337,14 @@ function studentForm(id, cls) {
   var f = function (k, ph, type) { return '<label>' + k + '</label><input id="f_' + k + '" type="' + (type || 'text') + '" value="' + esc(s[k] || '') + '" placeholder="' + (ph || '') + '">'; };
   modal('<h2>' + (id ? '학생 정보 고치기' : '새 학생 추가') + '</h2>' +
     f('이름') + '<div class="row"><div><label>반</label><select id="f_반">' + clsOpts + '</select></div><div><label>상태</label><select id="f_상태">' + stOpts + '</select></div></div>' +
+    '<label>성별</label><select id="f_성별"><option value="">-</option><option' + (s.성별 === '여' ? ' selected' : '') + '>여</option><option' + (s.성별 === '남' ? ' selected' : '') + '>남</option></select>' +
     f('연락처', '010-0000-0000', 'tel') + f('학교') + '<div class="row"><div>' + f('생년월일', '2010-01-01') + '</div><div style="flex:0 0 7rem">' + luSel('f_양음력', s.양음력) + '</div></div>' + f('보호자') + f('보호자연락처', '', 'tel') +
     '<label>특이사항</label><textarea id="f_특이사항">' + esc(s.특이사항 || '') + '</textarea>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveStudent(\'' + (id || '') + '\')">저장</button>');
 }
 function saveStudent(id) {
   var o = { ID: id || undefined };
-  ['이름', '반', '상태', '연락처', '학교', '생년월일', '양음력', '보호자', '보호자연락처', '특이사항'].forEach(function (k) { o[k] = $('f_' + k).value.trim(); });
+  ['이름', '반', '상태', '성별', '연락처', '학교', '생년월일', '양음력', '보호자', '보호자연락처', '특이사항'].forEach(function (k) { o[k] = $('f_' + k).value.trim(); });
   if (!o.이름) { toast('이름을 써 주세요'); return; }
   if (!o.ID) { o.ID = newId('S' + (S.boot.year !== (S.boot.years || [])[0] ? S.boot.year.slice(2) + '-' : '')); o.등록일 = todayStr(); }
   var saved = upsertLocal(S.boot.students, o);
@@ -3418,7 +3420,7 @@ function saveNewcomer(id) {
 function promote(id) {
   if (!needSynced()) return;
   var n = ncById(id);
-  var cls = n.배정반 && /^\d-\d$/.test(n.배정반) ? n.배정반 : prompt('어느 반으로 올릴까요? (예: 1-2)', myClass());
+  var cls = n.배정반 && CLS_RE.test(n.배정반) ? n.배정반 : prompt('어느 반으로 올릴까요? (예: 1-2)', myClass());
   if (!cls) return;
   if (!confirm(n.이름 + ' 학생을 ' + cls + '반 명단에 올릴까요?')) return;
   call('promoteNewcomer', { id: id, 반: cls }).then(function (s) { S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); });
@@ -3550,7 +3552,7 @@ VIEWS.stats = function (p) {
   var body = '';
   if (tab === '반별') {
     body = per + '<p class="muted" style="margin:0 0 .3rem">반을 누르면 그 반 학생별 출석이 바로 아래에 펼쳐져요</p>' +
-      d.classes.filter(function (c) { return /^\d-\d+$/.test(c.반); }).map(function (c) {
+      d.classes.filter(function (c) { return CLS_RE.test(c.반); }).map(function (c) {
         var rate = all ? (c.전체출석률 || 0) : f4 ? (c.출석률4 || 0) : c.평균출석률, open = p.c === c.반;
         var item = '<button class="list-item" onclick="S.params.c=' + (open ? 'null' : '\'' + c.반 + '\'') + ';render()" style="display:block;width:100%"><div style="display:flex;justify-content:space-between"><b>' + c.반 + '반 <span class="muted" style="font-weight:600">' + (open ? '▲ 접기' : '▼ 학생별') + '</span></b>' +
           '<span><b>' + (last.반별[c.반] || 0) + '명</b> <span class="muted">/ 재적 ' + c.재적 + '</span></span></div>' +
@@ -4714,7 +4716,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261206223209';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261206225338';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5166,12 +5168,13 @@ VIEWS.stuPeople = function (p) {
     var gr = String(c.반).split('-')[0];
     if (gr !== g) { g = gr; html += '<h3 class="ppl-g">' + (/^\d$/.test(gr) ? gr + '학년' : esc(gr)) + '</h3>'; }
     if (c.통합) {   // 통합반 (반배정 전): 같은 묶음 반을 한 카드에, 성별로 나눠서
-      var grp = d.classes.filter(function (x) { return x.통합 === c.통합; }), n = 0, mineIn = false;
+      var grp = c.groups ? [c] : d.classes.filter(function (x) { return x.통합 === c.통합; }), n = 0, mineIn = false;
       grp.forEach(function (x) { done[x.반] = 1; n += x.학생.length; if (x.반 === me.반) mineIn = true; });
       total += n;
       var T1 = [], T2 = []; grp.forEach(function (x) { x.담임.forEach(function (t) { if (T1.indexOf(t) < 0) T1.push(t); }); (x.부담임 || []).forEach(function (t) { if (T2.indexOf(t) < 0) T2.push(t); }); });
       html += '<div class="card ppl-c' + (mineIn ? ' me' : '') + '"><h4>' + esc(c.통합) + ' 통합반' + (mineIn ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + n + '명 · 반배정 전' + tline({ 담임: T1, 부담임: T2 }) + '</small></h4>' +
-        grp.map(function (x) { return '<div class="muted" style="margin-top:.5rem;font-weight:800;font-size:.85rem">' + esc(x.성별 || x.반) + ' · ' + x.학생.length + '명</div>' + chipsOf(x); }).join('') + '</div>';
+        (c.groups ? c.groups.map(function (gq) { return '<div class="muted" style="margin-top:.5rem;font-weight:800;font-size:.85rem">' + esc(gq.성별) + ' · ' + gq.학생.length + '명</div>' + chipsOf({ 반: c.반, 학생: gq.학생 }); }) :
+          grp.map(function (x) { return '<div class="muted" style="margin-top:.5rem;font-weight:800;font-size:.85rem">' + esc(x.성별 || x.반) + ' · ' + x.학생.length + '명</div>' + chipsOf(x); })).join('') + '</div>';
       return;
     }
     done[c.반] = 1; total += c.학생.length;

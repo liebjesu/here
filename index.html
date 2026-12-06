@@ -1238,6 +1238,15 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
 .dact a{width:2.05rem;height:2.05rem;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;color:var(--pri)}
 .dact a.tel{background:var(--ok);border-color:var(--ok);color:#fff}
 .dact svg{width:1.05rem;height:1.05rem}
+.dact.sm a{width:1.8rem;height:1.8rem}.dact.sm svg{width:.92rem;height:.92rem}
+.irow{display:flex;align-items:center;gap:.5rem;min-height:2.1rem}
+.irow .muted{flex:none}
+.irow b{word-break:keep-all}
+.mylist .list-item{gap:.5rem}
+.mylist .bd{font-size:.8rem;color:var(--sub);font-weight:700;margin-left:.3rem}
+.welcome.btnish{width:100%;border:0;background:none;text-align:left;padding:0;cursor:pointer;color:inherit;font:inherit}
+.welcome.btnish .ed{display:inline-flex;align-items:center;gap:.2rem;font-size:.78rem;font-weight:800;color:var(--pri);margin-left:.35rem}
+.welcome.btnish .ed svg{width:.9rem;height:.9rem}
 .dlist{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0 .75rem;margin-top:.6rem}
 .drow{display:flex;align-items:center;gap:.5rem;min-height:2.9rem;border-bottom:1px solid #eef1f5}.drow:last-child{border-bottom:0}
 .drow>span:first-child{flex:1;min-width:0}.drow b{font-size:.98rem}.drow small{color:var(--sub);font-weight:600;font-size:.8rem;margin-left:.3rem}
@@ -2872,6 +2881,11 @@ VIEWS.directory = function (p) {
 };
 
 /** 주소록 오른쪽 작은 전화 · 문자 아이콘 */
+/** 정보 줄 + 작은 전화 · 문자 아이콘 (실수로 누르지 않게 작게) */
+function phRow(label, num, who) {
+  if (!num) return '';
+  return '<div class="irow"><span class="muted">' + label + '</span><b>' + esc(num) + '</b><span class="dact sm"><a class="tel" href="tel:' + tel(num) + '" aria-label="' + esc(who) + ' 전화">' + ic('phone') + '</a><a href="sms:' + tel(num) + '" aria-label="' + esc(who) + ' 문자">' + ic('chat') + '</a></span></div>';
+}
 function dAct(t) {
   if (!t.연락처 || t.이름 === S.user) return '';
   return '<span class="dact"><a class="tel" href="tel:' + tel(t.연락처) + '" aria-label="' + esc(t.이름) + ' 전화">' + ic('phone') + '</a><a href="sms:' + tel(t.연락처) + '" aria-label="' + esc(t.이름) + ' 문자">' + ic('chat') + '</a></span>';
@@ -3261,18 +3275,15 @@ VIEWS.student = function (p) {
   }
   var d = S.params._data, s = d.student;
   var info = [['반', s.반 + '반'], ['상태', s.상태], ['생년월일', s.생년월일 ? s.생년월일 + (isLunar(s) ? ' (음력' + (lunFmt() && /^\d{4}-\d{2}-\d{2}/.test(s.생년월일) ? ' · 다음 생일 ' + shortD(nextBday(s.생년월일.slice(5, 10), true, todayStr())) : '') + ')' : '') : ''], ['학교', s.학교], ['보호자', s.보호자], ['등록일', s.등록일]]
-    .filter(function (x) { return x[1]; }).map(function (x) { return '<div><span class="muted">' + x[0] + '</span> &nbsp;<b>' + esc(x[1]) + '</b></div>'; }).join('');
+    .filter(function (x) { return x[1]; }).map(function (x) { return '<div class="irow"><span class="muted">' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
+  info = phRow('학생 연락처', s.연락처, s.이름) + phRow('보호자 연락처', s.보호자연락처, (s.보호자 || s.이름 + ' 보호자')) + info;
   var att = d.attendance.slice(0, 20).reverse();
   var dots = att.map(function (r) { return '<i class="' + (r.상태 === '출석' ? 'p' : 'a') + '" title="' + r.날짜 + '"></i>'; }).join('');
   var pc = d.attendance.filter(function (r) { return r.상태 === '출석'; }).length;
   var notes = d.notes.slice(0, 10).map(noteCard).join('') || '<p class="muted">아직 기록이 없어요</p>';
   var can = canEditStu(s.반);
   return topbar(s.이름) + '<div class="split"><div>' +
-    '<div class="row" style="margin-top:.8rem">' +
-    (s.연락처 ? '<a class="btn ok" href="tel:' + tel(s.연락처) + '">학생 전화</a>' : '') +
-    (s.보호자연락처 ? '<a class="btn light" href="tel:' + tel(s.보호자연락처) + '">부모님 전화</a>' : '') + '</div>' +
-    (s.연락처 ? '<a class="btn light" style="margin-top:.6rem" href="sms:' + tel(s.연락처) + '">문자 보내기</a>' : '') +
-    '<div class="card">' + info + (s.특이사항 ? '<div class="hint pre" style="margin-top:.7rem">' + esc(s.특이사항) + '</div>' : '') + '</div>' +
+    '<div class="card" style="margin-top:.8rem">' + info + (s.특이사항 ? '<div class="hint pre" style="margin-top:.7rem">' + esc(s.특이사항) + '</div>' : '') + '</div>' +
     '<div class="card"><h3>최근 출석 <span class="muted">(초록=출석)</span></h3><div class="dots">' + (dots || '<span class="muted">기록 없음</span>') + '</div>' +
     '<p class="muted" style="margin:.5rem 0 0">전체 ' + d.attendance.length + '번 기록 중 출석 ' + pc + '번' + (d.attendance[0] ? ' · 마지막 기록 ' + fmtD(d.attendance[0].날짜) : '') + '</p></div>' +
     memoList(d.memos, can) +
@@ -4669,7 +4680,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261206213238';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261206221818';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -4972,27 +4983,43 @@ function stuMineList(rows, title) {
   }).join('') + '</div>';
 }
 VIEWS.stuHome = function () {
-  var b = S.stu, me = b.me, mine = b.mine || [], today = todayStr();
+  var b = S.stu, me = b.me, mine = b.mine || [], today = todayStr(), sun = nextSunday();
   var done = mine.filter(function (r) { return r.날짜 === today && r.종류 !== '다른 예배'; })[0];
-  var tile = function (v, icon, cls, t, d) { return '<button class="tile ' + cls + ' wide" onclick="go(\'' + v + '\')" style="min-height:4.6rem"><span class="ib">' + ic(icon) + '</span><span><b>' + t + '</b><small style="text-transform:none;letter-spacing:0;font-size:.8rem;font-weight:600;color:var(--sub)">' + d + '</small></span></button>'; };
-  return toolStrip() + '<div class="login-hero" style="padding-bottom:.2rem">' + wordmark(true) + '</div>' +
-    '<div class="card" style="display:flex;align-items:center;gap:.7rem"><span class="av">' + esc((me.이름 || '?').charAt(0)) + '</span><span class="grow"><b style="font-size:1.08rem">' + esc(me.이름) + '</b> <span class="muted">' + (me.반 ? esc(me.반) + '반' : '') + '</span><br><span class="muted" style="font-size:.85rem">' + esc(fmtD(today)) + '</span></span><span class="badge">학생 · 테스트</span></div>' +
-    '<div class="tiles" style="margin-top:.7rem">' +
-    tile('stuBulletin', 'book', 't-peach', '주보 보기', '이번 주 말씀 · 찬양 · 묵상') +
-    tile('stuCheck', 'usercheck', 't-lime', done ? '오늘 출석 완료 ✓' : '출석 체크', done ? esc(done.시각) + ' · ' + esc(done.종류) : '교회 근처에서 버튼 한 번') +
-    tile('stuLog', 'pray', 't-lilac', '다른 예배 기록', '새벽기도 · 수요예배 · 금요기도회 …') +
-    tile('stuPeople', 'people', 't-sky', '우리 고등부', '반별 친구 · 선배 · 후배 · 선생님') +
-    tile('stuMe', 'user', 't-rose', '내 정보', '전화번호 · 생일 · 학교 직접 고치기') +
-    '</div>' + stuMineList(mine, '내 기록') +
-    '<button class="btn light" style="margin-top:1rem" onclick="logout()">' + ic('logout') + ' 로그아웃</button>' + verLine('margin-top:1.2rem');
+  if (!S.stuBl) S.stuBl = store('hs_sbl') || null;
+  if (!S._stuBlHome) { S._stuBlHome = 1; stuBlLoad(); }
+  var other = mine.filter(function (r) { return r.종류 === '다른 예배'; }), mon = today.slice(0, 7);
+  var cnt = mine.filter(function (r) { return r.날짜.slice(0, 7) === mon; }).length;
+  var recent = mine.slice(0, 3).map(function (r) {
+    return '<button class="mrow on" onclick="go(\'' + (r.종류 === '다른 예배' ? 'stuLog' : 'stuCheck') + '\')"><span class="ring">' + ic('tick') + '</span><span class="mt2"><em>' + (r.날짜 === today ? '오늘' : shortD(r.날짜)) + ' ' + esc(r.시각 || '') + '</em><b>' + esc(r.종류 === '다른 예배' ? r.예배 : r.종류) + '</b></span></button>';
+  }).join('');
+  // 이번 주일 묶음: 주보 · 교회력 · 우리 고등부 (선생님 앱의 weekCard 와 같은 모양)
+  var L = lcInfo(sun), dd = lcDiff(sun, today), r = S.stuBl ? blRow(S.stuBl, sun) : null;
+  var title = r && r.설교제목 ? r.설교제목 : '이번 주 주보', sub = r && (r.본문 || r.설교자) ? [r.본문, r.설교자].filter(Boolean).join(' · ') : '말씀 · 반별 나눔 · 찬양 · 광고';
+  var week = '<section class="wkc" style="--lc:' + L.hex + '" aria-label="이번 주일">' +
+    '<button class="wk-bl" onclick="go(\'stuBulletin\')"><span class="wk-ic">' + ic('layers') + '</span>' +
+    '<span class="tx"><small>' + shortD(sun) + ' 주보' + (dd > 0 ? ' · D-' + dd : dd === 0 ? ' · 오늘' : '') + '</small><b>' + esc(title) + '</b><p>' + esc(sub) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
+    '<div class="wk-sub">' + lcHomeCard().replace("go('churchyear'", "go('stuYear'") +
+    '<button class="icard" onclick="go(\'stuPeople\')"><span class="ih">' + ic('people') + '<b>우리 고등부</b></span><span class="nt">' + (me.반 ? esc(me.반) + '반 친구 · 선생님' : '반별 친구 · 선생님') + '</span><span class="ns">선배 · 후배 · 선생님 모두 보기</span></button></div></section>';
+  return '<div class="hd"><span class="logo"><img src="' + SIG + '" alt="대한예수교장로회 목민교회"></span>' + fsSeg() +
+    '<button class="icon-btn" onclick="logout()" aria-label="로그아웃">' + ic('logout') + '</button></div>' +
+    '<div class="hx">' +
+    '<button class="welcome btnish" onclick="go(\'stuMe\')" aria-label="내 정보 고치기"><div><b>' + esc(me.이름) + ',</b><span>' + (me.반 ? esc(me.반) + '반 · ' : '') + '오늘도 반가워요<i class="ed">' + ic('pen') + '내 정보</i></span></div><i class="wb">' + brandName() + '</i></button>' +
+    '<div class="hero2"><button class="main-att" onclick="go(\'stuCheck\')"><span class="tx"><small>' + ic('calendar') + (parseD(today).getDay() ? fmtD(today) : shortD(today) + ' 주일예배') + '</small>' +
+    '<b>' + (done ? '오늘 출석 완료 ✓' : '출석 체크') + '</b><p>' + (done ? esc(done.시각) + ' · ' + esc(done.종류) : '교회 근처에서 버튼 한 번 · 지도로 내 위치 확인') + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
+    '<div class="icard"><span class="ih"><b>내 예배 기록</b><button class="more" onclick="go(\'stuLog\')">다른 예배 기록' + ic('next') + '</button></span>' +
+    (recent || '<span class="muted">아직 기록이 없어요</span>') +
+    '<span class="muted" style="font-size:.8rem;margin-top:.3rem;display:block">이번 달 ' + cnt + '번 · 다른 예배 모두 ' + other.length + '번</span></div></div>' +
+    week + '</div>' + verLine('margin-top:1.2rem');
 };
+/* 교회력 (학생 앱에서도 선생님 앱과 같은 화면) */
+VIEWS.stuYear = function (p) { return VIEWS.churchyear(p); };
 /* 주보: 서버에서 주보 · 찬양 · 기도봉헌만 받음 (인도자용 도움말은 빠짐) · 이 기기에 보관해서 다음엔 바로 */
 function stuBlLoad() {
   if (S._stuBlL) return; S._stuBlL = true;
   call('stuBulletin', {}, 'silent').then(function (d) {
     S._stuBlL = false;
     var ch = JSON.stringify(d) !== JSON.stringify(S.stuBl);
-    S.stuBl = d; if (ch) { try { store('hs_sbl', d); } catch (e) {} if (S.view === 'stuBulletin') render(); }
+    S.stuBl = d; if (ch) { try { store('hs_sbl', d); } catch (e) {} if (S.view === 'stuBulletin' || S.view === 'stuHome') render(); }
   }).catch(function (e) { S._stuBlL = false; toast((e && e.error) || '인터넷 연결을 확인해 주세요'); if (!S.stuBl && S.view === 'stuBulletin') render(); });
 }
 function stuBlDate(d) {
@@ -5088,6 +5115,15 @@ VIEWS.stuPeople = function (p) {
     (staff.length ? '<div class="pchips">' + staff.map(function (t) { return '<span class="t">' + esc(t.이름) + '<small>' + esc(t.역할) + '</small></span>'; }).join('') + '</div>' : '') +
     (rest.length ? '<div class="pchips">' + rest.map(tChip).join('') + '</div>' : '') + '</div>';
   if ((d.officers || []).length) html += '<div class="card ppl-c"><h4>' + ic('star') + ' 임원</h4><div class="pchips">' + d.officers.map(function (o) { return '<span class="' + (o.이름 === me.이름 ? 'me' : '') + '">' + esc(o.이름) + '<small>' + esc(o.직책) + '</small></span>'; }).join('') + '</div></div>';
+  var bdT = function (v) { return v ? '<span class="bd">🎂 ' + (+v.slice(0, 2)) + '/' + (+v.slice(3, 5)) + '</span>' : ''; };
+  var pRow = function (x, t) {
+    var isMe = !t && x.이름 === me.이름;
+    return '<div class="list-item"><span class="grow"><b>' + esc(x.이름) + '</b>' + (t && x.직분 ? ' <span class="muted">' + esc(x.직분) + '</span>' : '') + (isMe ? ' <span class="badge">나</span>' : '') + bdT(x.생일) +
+      (x.연락처 ? '<br><span class="muted" style="font-size:.85rem">' + esc(x.연락처) + '</span>' : '') + '</span>' +
+      (x.연락처 && !isMe ? '<span class="dact sm"><a class="tel" href="tel:' + tel(x.연락처) + '" aria-label="' + esc(x.이름) + ' 전화">' + ic('phone') + '</a><a href="sms:' + tel(x.연락처) + '" aria-label="' + esc(x.이름) + ' 문자">' + ic('chat') + '</a></span>' : '') + '</div>';
+  };
+  if ((d.mine || []).length || (d.myT || []).length) html = '<div class="card ppl-c me mylist" style="margin-top:.7rem"><h4>' + ic('student') + ' 우리 반 ' + esc(me.반 || '') + ' <small>생일 · 전화번호는 우리 반만 보여요</small></h4>' +
+    (d.myT || []).map(function (t) { return pRow(t, 1); }).join('') + (d.mine || []).map(function (x) { return pRow(x); }).join('') + '</div>' + html;
   var g = '', total = 0;
   (d.classes || []).forEach(function (c) {
     var gr = String(c.반).split('-')[0];

@@ -4834,7 +4834,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261207112415';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261207112557';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6025,12 +6025,14 @@ function meetForm2(id) {
 var SIZES = [15, 17, 20], DEF_FS = 17, SIZE_NAMES = ['작게', '보통', '크게'];
 /** 예전 9단계로 저장된 크기는 가장 가까운 단계로 */
 function stuMode() { return !!(S.boot && S.boot.student); }   // 학생 앱은 글씨 크기 고정 (보통)
-function curFs() { var v = +(store('hs_fs') || DEF_FS), b = SIZES[0]; SIZES.forEach(function (x) { if (Math.abs(x - v) < Math.abs(b - v)) b = x; }); return b; }
+/** 학생 앱은 글씨 크기를 따로 저장하고, 처음엔 가장 작게 */
+function fsKey() { return stuMode() ? 'hs_fs_s' : 'hs_fs'; }
+function curFs() { var v = +(store(fsKey()) || (stuMode() ? SIZES[0] : DEF_FS)), b = SIZES[0]; SIZES.forEach(function (x) { if (Math.abs(x - v) < Math.abs(b - v)) b = x; }); return b; }
 function fontStep(d) {
   var i = SIZES.indexOf(curFs());
   var j = Math.max(0, Math.min(SIZES.length - 1, i + d));
   if (j === i) { toast(d > 0 ? '가장 큰 글씨예요' : '가장 작은 글씨예요'); return; }
-  store('hs_fs', SIZES[j]); applyFont();
+  store(fsKey(), SIZES[j]); applyFont();
 }
 /** 맨 위 글씨 크기 버튼 3개 (작게 · 보통 · 크게) — 어느 화면에서나 늘 보임 */
 function fsSeg() {
@@ -6039,7 +6041,7 @@ function fsSeg() {
     return '<button class="' + (k === i ? 'on' : '') + '" onclick="fontSet(' + k + ')" aria-label="글씨 ' + n + '" aria-pressed="' + (k === i) + '"><span class="f' + k + '">가</span></button>';
   }).join('') + '</span>';
 }
-function fontSet(k) { if (SIZES[k] === curFs()) return; store('hs_fs', SIZES[k]); applyFont(); render(); toast('글씨 ' + SIZE_NAMES[k]); }
+function fontSet(k) { if (SIZES[k] === curFs()) return; store(fsKey(), SIZES[k]); applyFont(); render(); toast('글씨 ' + SIZE_NAMES[k]); }
 function applyFont() { document.documentElement.style.setProperty('--fs', curFs() + 'px'); document.documentElement.classList.toggle('fsbig', curFs() >= 19); }
 
 /* ========================= 시작 ========================= */

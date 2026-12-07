@@ -824,6 +824,35 @@ i.in{background:#8cb9e6} i.out{background:#f0c27e}
 .fsbig .sh-stat>button{flex-direction:column;align-items:flex-start;padding:.35rem .6rem}
 .fsbig .sh-stat>button+button{border-top:0;border-left:1px solid var(--line)}
 .fsbig .sh-feat .ft small{white-space:normal}
+.gr-d{flex:1;text-align:center;font-size:.9rem}
+.gr-sec{margin-top:.6rem;padding:.75rem .85rem}
+.gr-h{display:flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:800;color:var(--pri);margin-bottom:.25rem}
+.gr-h svg{width:1rem;height:1rem}.gr-h small{color:var(--sub);font-weight:700;margin-left:.2rem}
+.gr-sec h3{margin:0;font-size:1.08rem;font-weight:800;letter-spacing:-.03em;line-height:1.3}
+.gr-ref{font-size:.78rem;color:var(--sub);font-weight:600;margin-top:.05rem}
+.gr-one{margin:.4rem 0 0;font-weight:700;font-size:.86rem;line-height:1.5}
+.gr-sum{margin:.3rem 0 0;font-size:.82rem;line-height:1.55;color:var(--ink)}
+.gr-med{margin:.1rem 0 .4rem;padding:.5rem .65rem;border-radius:10px;background:var(--p-blue);font-size:.82rem;line-height:1.55;white-space:pre-wrap}
+.gr-song{padding:.55rem 0 .1rem;border-top:1px solid var(--line)}
+.gr-song:first-of-type{border-top:0}
+.gr-song>b{font-size:.92rem;font-weight:800;letter-spacing:-.02em}
+.gr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin-top:.45rem}
+.gr-bar button{display:inline-flex;align-items:center;gap:.2rem;padding:.2rem .5rem;border-radius:99px;border:1px solid var(--line);background:var(--bg,#f6f7fb);font:inherit;font-size:.82rem;color:inherit;cursor:pointer;line-height:1.4}
+.gr-bar button.on{border-color:var(--pri);background:var(--p-blue);font-weight:800}
+.gr-bar button b{font-size:.76rem}
+.gr-bar .say{margin-left:auto;color:var(--pri);font-weight:800;font-size:.76rem}.gr-bar .say svg{width:.85rem;height:.85rem}
+.gr-cm{margin-top:.4rem;display:flex;flex-direction:column;gap:.3rem}
+.gr-cm .c{padding:.4rem .6rem;border-radius:10px;background:var(--bg,#f6f7fb);font-size:.82rem;line-height:1.5}
+.gr-cm .c.tch{background:var(--p-lilac,#f1ecfb)}
+.gr-cm .c b{font-size:.76rem;margin-right:.35rem}
+.gr-cm .c span{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.gr-cm .c small{display:block;font-size:.7rem;color:var(--sub);margin-top:.05rem}
+.gr-cm .lnk{border:0;background:none;padding:0;font:inherit;color:var(--no);cursor:pointer}
+.gr-new{margin-top:.45rem}
+.gr-new textarea{width:100%;margin:0}
+.gr-show{display:flex;gap:.3rem;margin:.35rem 0 .2rem}
+.gr-show button{flex:1;padding:.3rem .2rem;border-radius:99px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:.78rem;color:inherit;cursor:pointer}
+.gr-show button.on{border-color:var(--pri);background:var(--pri);color:#fff;font-weight:800}
 
 .info2{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:10px;margin-top:10px}
 .icard{display:flex;flex-direction:column;gap:.45rem;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:.8rem .8rem .75rem;text-align:left;box-shadow:var(--shadow)}
@@ -2668,6 +2697,7 @@ VIEWS.home = function () {
     G('예배 · 사역', M('calendar', '사역 준비', 'ministry', 't-lilac', '사역 일정 행사 준비') +
       M('pray', '기도·봉헌', 'prayer', 't-rose', '기도 봉헌 순서') +
       M('music', '찬양팀', 'worship', 't-sky', '찬양 콘티') +
+      M('chat', '은혜나눔', 'grace', 't-rose', '은혜나눔 찬양 말씀 묵상 댓글 이모지 학생') +
       M('star', '임역원', 'officers', 't-peach', '임역원 회의') +
       M('calendar', '교회력', 'churchyear', 't-lilac', '교회력 절기 대림절 성탄절 사순절 부활절 성령강림절 총회 제정주일') +
       M('doc', '주간 보고서', 'report', 't-sky', '서기 주간 교육활동 보고서 헌금 출석 결재')) +
@@ -4796,7 +4826,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261207075947';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261207105815';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5058,11 +5088,12 @@ function stuStore(v) {
 function stuLoad() { var v = store('hs_slogin'); if (!v) { try { v = JSON.parse(sessGet('hs_slogin') || 'null'); } catch (e) { v = null; } } return v; }
 function stuClear() { unstore('hs_slogin'); sessDel('hs_slogin'); unstore('hs_sbl'); }
 /** stuBoot에 같이 온 주보(bl) · 우리 고등부(ppl) · 내 정보(meInfo)를 떼어 둠 (로그인 정보와 따로 보관) */
-function stuTake(b) { var x = { bl: b.bl, ppl: b.ppl, mi: b.meInfo }; delete b.bl; delete b.ppl; delete b.meInfo; return x; }
+function stuTake(b) { var x = { bl: b.bl, ppl: b.ppl, mi: b.meInfo, gr: b.grace }; delete b.bl; delete b.ppl; delete b.meInfo; delete b.grace; return x; }
 function stuPut(x) {
   if (x.bl) { S.stuBl = x.bl; S._stuBlAt = Date.now(); try { store('hs_sbl', x.bl); } catch (e) {} }
   if (x.ppl) S.stuPpl = x.ppl;   // 친구 연락처가 있어서 기기에는 저장하지 않음
   if (x.mi) S.stuMeD = x.mi;
+  if (x.gr) S.grace = x.gr;
 }
 function stuSaveBoot() { var v = stuLoad(); if (v) { v.b = S.stu; stuStore(v); } }
 function stuEnter(b) {
@@ -5091,7 +5122,7 @@ function stuAuto() {
 }
 function stuGone(msg) {
   var nm = S.auth && S.auth.name;
-  stuClear(); S.user = null; S.boot = null; S.stu = null; S.stuBl = null; S.stuPpl = null; S.stuMeD = null; S._stuBlAt = 0; S._stuBlHome = 0; S.auth = null;
+  stuClear(); S.user = null; S.boot = null; S.stu = null; S.stuBl = null; S.stuPpl = null; S.stuMeD = null; S.grace = null; S._stuBlAt = 0; S._stuBlHome = 0; S.auth = null;
   LOGIN.mode = 'stu'; LOGIN.sname = nm || LOGIN.sname; LOGIN.busy = false;
   applyFont(); render(); if (msg) toast(msg, 4000);
 }
@@ -5131,7 +5162,7 @@ VIEWS.stuHome = function () {
   var cl = (bl['찬양콘티'] || []).filter(function (x) { return x.날짜 === sun; })[0];
   var lr = (bl['찬양인도'] || []).filter(function (x) { return x.월 === (+sun.slice(5, 7)) + '월'; })[0] || {};
   var lead = cl && cl.인도 ? cl.인도 : lr[weekOf(sun) + '주'] || '';
-  var songs = cl && cl.내용 ? String(cl.내용).split(/\n|,|\/|·/).map(function (x) { return x.replace(/^\s*\d+\s*[.)]\s*/, '').trim(); }).filter(Boolean).join(' · ') : '';
+  var songs = cl && cl.내용 ? grSongs(cl.내용).join(' · ') : '';
   var s1 = r ? String(r.설교요약 || '').split('\n')[0] : '', one = r ? (r.한마디 || (s1.match(/^.*?[.!?](\s|$)/) || [s1])[0].trim()) : '';
   var who = [];
   if (pr && pr.기도자) who.push('<span>' + ic('pray') + '기도 <b>' + esc(pr.기도자) + '</b></span>');
@@ -5163,9 +5194,7 @@ VIEWS.stuHome = function () {
   }
   // 앱 기능 (2줄 바둑판)
   var F = [
-    ['stuCheck', 'usercheck', 't-blue', '출석 체크', '교회 근처에서 한 번'],
-    ['stuBulletin', 'layers', 't-sky', '주보', '말씀 · 나눔 질문 · 콘티'],
-    ['stuYear', 'calendar', 't-lilac', '교회력 · 절기', '지금 절기와 그 뜻'],
+    ['stuGrace', 'chat', 't-sky', '은혜나눔', '찬양 · 말씀에 마음 남기기'],
     ['stuLog', 'book', 't-lime', '다른 예배', '새벽 · 수요 · 수련회'],
     ['stuPeople', 'people', 't-peach', '우리 고등부', '친구 · 선생님 · 임원'],
     ['stuMe', 'pen', 't-rose', '내 정보', '연락처 · 생일 고치기']
@@ -5179,6 +5208,100 @@ VIEWS.stuHome = function () {
     '<button class="welcome btnish" onclick="go(\'stuMe\')" aria-label="내 정보 고치기"><div><b>' + esc(me.이름) + ',</b><span>' + (me.반 ? esc(me.반이름 || me.반 + '반') + ' · ' : '') + '오늘도 반가워요<i class="ed">' + ic('pen') + '내 정보</i></span></div><i class="wb">' + brandName() + '</i></button>' +
     att + week + sea + cls + feat + '</div>' + verLine('margin-top:1rem');
 };
+/* ---------- 은혜나눔: 이번 주 말씀 · 찬양에 이모지 · 댓글 (학생 앱 stuGrace · 선생님 앱 grace 같은 화면) ---------- */
+var GR_E = [['heart', '❤️', '하트'], ['pray', '🙏', '기도'], ['tear', '😢', '눈물'], ['moved', '🥺', '감동']];
+var GR_SHOW = [['이름', '이름'], ['학년', '학년·성별만'], ['익명', '익명']];
+/** 콘티 내용 → 곡 이름들 (서버 graceSongs_ 와 같음) */
+function grSongs(s) {
+  var L = String(s || '').split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean), out = [], after = '';
+  if (L.length === 1 && !/^\d+\s*[.)]/.test(L[0])) L = L[0].split(/,|\/|·/).map(function (x) { return x.trim(); }).filter(Boolean);
+  var num = L.some(function (x) { return /^\d+\s*[.)]/.test(x); });
+  L.forEach(function (x) {
+    if (/https?:|www\./i.test(x)) return;
+    var h = x.match(/^[<\[]\s*(.+?)\s*[>\]]$/); if (h) { after = h[1]; return; }
+    var isNum = /^\d+\s*[.)]/.test(x);
+    if (num && !isNum && !after) return;
+    var t = x.replace(/^\d+\s*[.)]\s*/, '').replace(/\s*\([A-G][#b♭]?(\s*[-→~]\s*[A-G][#b♭]?)*\)\s*$/, '').trim();
+    if (t) out.push(after && !isNum ? after + ' · ' + t : t);
+    after = '';
+  });
+  return out.slice(0, 12);
+}
+function grStu() { return !!(S.boot && S.boot.student); }
+function grCall(k, o) { var a = grStu() ? { get: 'stuGrace', save: 'stuGraceSave', del: 'stuGraceDel' } : { get: 'getGrace', save: 'saveGrace', del: 'deleteGrace' }; return call(a[k], o, 'silent'); }
+function grLoad(P) {
+  P._ld = 1;
+  grCall('get', P.date ? { date: P.date } : {}).then(function (d) { P._ld = 0; P._d = d; if (!P.date) S.grace = d; if (S.params === P) render(); })
+    .catch(function (e) { P._ld = 0; toast((e && e.error) || '인터넷 연결을 확인해 주세요'); });
+}
+function grGo(date) { S.params = { date: date }; render(); }
+VIEWS.grace = VIEWS.stuGrace = function (p) {
+  if (!p._d && !p.date && S.grace) p._d = S.grace;
+  if (!p._fresh) { p._fresh = 1; grLoad(p); }
+  var d = p._d; if (!d) return loadingView('은혜나눔');
+  var stu = grStu(), date = d.date, songs = d.conti ? d.conti.songs : [];
+  var T = p._T = ['w'].concat(songs.map(function (s) { return 's:' + s.slice(0, 50); }));
+  var bar = function (i) {
+    var t = T[i], r = d.react[t] || {}, m = d.mine[t] || [];
+    return '<div class="gr-bar">' + GR_E.map(function (e) {
+      return '<button class="' + (m.indexOf(e[0]) >= 0 ? 'on' : '') + '" onclick="grReact(' + i + ',\'' + e[0] + '\')" aria-label="' + e[2] + '"><span>' + e[1] + '</span>' + (r[e[0]] ? '<b>' + r[e[0]] + '</b>' : '') + '</button>';
+    }).join('') + '<button class="say" onclick="grOpen(' + i + ')">' + ic('chat') + (i ? '묵상' : '은혜') + ' 쓰기</button></div>';
+  };
+  var cms = function (i) {
+    var L = d.comments.filter(function (c) { return c.t === T[i]; });
+    return L.length ? '<div class="gr-cm">' + L.map(function (c) {
+      return '<div class="c' + (c.tch ? ' tch' : '') + (c.mine ? ' me' : '') + '"><b>' + esc(c.who) + '</b><span>' + esc(c.text) + '</span><small>' + esc(c.at.slice(5, 10).replace('-', '/')) + ' ' + esc(c.at.slice(11, 16)) +
+        (c.can ? ' · <button class="lnk" onclick="grDel(\'' + esc(c.id) + '\')">지우기</button>' : '') + '</small></div>';
+    }).join('') + '</div>' : '';
+  };
+  var sh = store('hs_gshow') || '이름';
+  var box = function (i) {
+    if (p.cw !== i) return '';
+    return '<div class="gr-new"><textarea id="gr_t" rows="3" maxlength="300" placeholder="' + (i ? '이 찬양을 부르며 받은 마음을 나눠 주세요' : '말씀에서 받은 은혜를 나눠 주세요') + '" oninput="S.params.ct=this.value">' + esc(p.ct || '') + '</textarea>' +
+      (stu ? '<div class="gr-show">' + GR_SHOW.map(function (x) { return '<button class="' + (sh === x[0] ? 'on' : '') + '" onclick="grShow(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<small class="muted">이렇게 보여요: <b>' + esc(d.me.labels[sh] || '') + '</b>' + (sh !== '이름' ? ' · 익명이어도 바르지 않은 글은 선생님이 지울 수 있어요' : '') + '</small>' :
+        '<small class="muted">이렇게 보여요: <b>' + esc(d.me.label || '') + '</b></small>') +
+      '<div class="row" style="margin-top:.4rem"><button class="btn light small" onclick="grOpen(-1)">취소</button><button class="btn small" onclick="grSend()"' + (p.busy ? ' disabled' : '') + '>' + (p.busy ? '올리는 중…' : '올리기') + '</button></div></div>';
+  };
+  var w = d.word, c = d.conti;
+  var nav = '<div class="rp-nav noprint"><button class="btn light small" onclick="grGo(\'' + addDays(date, -7) + '\')">‹ 지난주</button><b class="gr-d">' + esc(fmtD(date)) + '</b><button class="btn light small" onclick="grGo(\'' + addDays(date, 7) + '\')">다음주 ›</button></div>';
+  var word = '<section class="card gr-sec"><div class="gr-h">' + ic('book') + '말씀</div>' +
+    (w ? '<h3>' + esc(w.제목 || '설교 제목 준비 중') + '</h3><div class="gr-ref">' + esc([w.본문, w.설교자].filter(Boolean).join(' · ')) + '</div>' +
+      (w.한마디 ? '<p class="gr-one">' + esc(w.한마디) + '</p>' : '') + (w.요약 ? '<p class="gr-sum">' + esc(w.요약) + '</p>' : '')
+      : '<p class="muted" style="margin:.2rem 0 0">이 주 주보가 아직 없어요</p>') + bar(0) + cms(0) + box(0) + '</section>';
+  var praise = '<section class="card gr-sec"><div class="gr-h">' + ic('music') + '찬양' + (c && c.인도 ? ' <small>인도 ' + esc(c.인도) + '</small>' : '') + '</div>' +
+    (c && c.묵상 ? '<p class="gr-med">' + esc(c.묵상) + '</p>' : '') +
+    (songs.length ? songs.map(function (s, k) { return '<div class="gr-song"><b>' + (k + 1) + '. ' + esc(s) + '</b>' + bar(k + 1) + cms(k + 1) + box(k + 1) + '</div>'; }).join('')
+      : '<p class="muted" style="margin:.2rem 0 0">이 주 찬양 콘티가 아직 없어요</p>') + '</section>';
+  return topbar('은혜나눔') + nav +
+    '<p class="muted" style="margin:.45rem 0 0;font-size:.8rem">말씀과 찬양에 이모지를 누르거나 받은 은혜를 짧게 남겨요.' + (stu ? ' 이름 · 학년과 성별만 · 익명 중에 골라 쓸 수 있어요.' : ' 선생님 글은 이름으로 보여요.') + '</p>' +
+    word + praise;
+};
+function grReact(i, emo) {
+  var P = S.params, d = P._d, t = P._T && P._T[i]; if (!d || !t) return;
+  var r = d.react[t] = d.react[t] || {}, m = d.mine[t] = d.mine[t] || [], k = m.indexOf(emo);
+  if (k >= 0) { m.splice(k, 1); r[emo] = Math.max(0, (r[emo] || 1) - 1); } else { m.push(emo); r[emo] = (r[emo] || 0) + 1; }
+  render();
+  grCall('save', { date: d.date, t: t, emo: emo }).then(function (nd) { P._d = nd; if (!P.date) S.grace = nd; if (S.params === P && P.cw === undefined) render(); })
+    .catch(function (e) { toast('⚠ ' + ((e && e.error) || '인터넷 연결을 확인해 주세요')); grLoad(P); });
+}
+function grOpen(i) { var P = S.params; P.cw = i >= 0 ? i : undefined; P.ct = ''; render(); var el = $('gr_t'); if (el) el.focus(); }
+function grShow(k) { var el = $('gr_t'); if (el) S.params.ct = el.value; store('hs_gshow', k); render(); }
+function grSend() {
+  var P = S.params, d = P._d, el = $('gr_t'), text = String((el && el.value) || P.ct || '').trim();
+  if (!text) { toast('내용을 써 주세요'); return; }
+  if (P.busy) return; P.busy = true; P.ct = text; render();
+  grCall('save', { date: d.date, t: P._T[P.cw], text: text, show: store('hs_gshow') || '이름' }).then(function (nd) {
+    P.busy = false; P._d = nd; P.cw = undefined; P.ct = ''; if (!P.date) S.grace = nd; if (S.params === P) render(); toast('✓ 나눴어요');
+  }).catch(function (e) { P.busy = false; if (S.params === P) render(); toast('⚠ ' + ((e && e.error) || '인터넷 연결을 확인해 주세요'), 5000); });
+}
+function grDel(id) {
+  if (!confirm('이 글을 지울까요?')) return;
+  var P = S.params, d = P._d;
+  d.comments = d.comments.filter(function (c) { return c.id !== id; }); render();
+  grCall('del', { id: id, date: d.date }).then(function (nd) { P._d = nd; if (!P.date) S.grace = nd; if (S.params === P && P.cw === undefined) render(); toast('지웠어요'); })
+    .catch(function (e) { toast('⚠ ' + ((e && e.error) || '인터넷 연결을 확인해 주세요')); grLoad(P); });
+}
 /* 교회력 (학생 앱에서도 선생님 앱과 같은 화면) */
 VIEWS.stuYear = function (p) { return VIEWS.churchyear(p); };
 /* 주보: 서버에서 주보 · 찬양 · 기도봉헌만 받음 (인도자용 도움말은 빠짐) · 이 기기에 보관해서 다음엔 바로 */

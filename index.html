@@ -4229,7 +4229,19 @@ function ocrRun(img, label) {
   }).then(function (w) { return w.recognize(img); }).then(function (r) { return ocrClean(r.data.text || ''); });
 }
 /** 글자 인식 결과 다듬기: 줄마다 빈칸 정리 */
-function ocrClean(t) { return String(t).split('\n').map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n'); }
+function ocrClean(t) { OCR_USED = true; return ocrFix(String(t).split('\n').map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n')); }
+/** 한국어 글자 인식이 자주 틀리는 글자 (특히 ㅃ: 기쁨 → 기뽑 · 기틈 · 기붐 · 기름 …). 문맥이 분명한 모양만 고침 */
+var OCR_USED = false, OCR_END = '(?=[이을은과의와에도만으]|[\\s.,?!)』」]|$)';
+var OCR_FIX = [
+  [/참기(?=[\s(『」』),.!?]|$)/g, '참기쁨'],
+  [new RegExp('기(?:뽑|뽀|틈|붐|뽐|쁩|봄|뿜|볌|뿝|쁭)' + OCR_END, 'g'), '기쁨'],
+  [new RegExp('기름' + OCR_END + '(?!(?:을|이)?\\s*[부붓])', 'g'), function (m, i, s) { return s.charAt(i - 1) === '참' ? m : '기쁨'; }],
+  [/기쁘(?=으?로)/g, '기쁨'], [/기쁨로/g, '기쁨으로'],
+  [/기(?:렀|랬|뻣|뼜|럿)/g, '기뻤'], [/기삐/g, '기뻐'], [/기뻐8\?/g, '기뻤나요?']
+];
+function ocrFix(t) { OCR_FIX.forEach(function (f) { t = t.replace(f[0], f[1]); }); return t; }
+/** 아직 의심스러운 낱말 (확인해 달라고 보여 줌) */
+function ocrSuspects(t) { var L = String(t).match(/[가-힣]*기[뽑뽀틈붐뽐쁩렀랬][가-힣]*|[가-힣]+[0-9][?.]/g) || []; return L.filter(function (x, i) { return L.indexOf(x) === i; }).slice(0, 8); }
 /** 사진 파일 → 인식하기 좋게 (작으면 키우고, 너무 크면 줄임) */
 function imgCanvas(file) {
   return new Promise(function (ok, no) {
@@ -4279,6 +4291,7 @@ function blDocRead(inp) {
   if (fs.length > 8) { toast('한 번에 8개까지 읽을 수 있어요'); fs = fs.slice(0, 8); }
   blKeep();
   blDocModal('', true);
+  OCR_USED = false;
   var texts = [], chain = Promise.resolve();
   fs.forEach(function (f, i) {
     chain = chain.then(function () {
@@ -4289,15 +4302,27 @@ function blDocRead(inp) {
       throw new Error(f.name + ': PDF · 사진 · 글(.txt) 파일만 읽을 수 있어요. 한글(HWP) 파일은 PDF로 저장하거나 글을 복사해 [글 붙여넣기]에 넣어 주세요');
     }).then(function (t) { texts.push(t); });
   });
-  chain.then(function () { blDocModal(texts.join('\n\n')); })
-    .catch(function (e) { blDocModal(texts.join('\n\n')); toast((e && e.message) || '읽지 못했어요'); });
+  chain.then(function () { blDocAfterOcr(texts.join('\n\n')); })
+    .catch(function (e) { blDocAfterOcr(texts.join('\n\n')); toast((e && e.message) || '읽지 못했어요'); });
+}
+/** 사진 · 스캔본(글자 인식)이면: AI 키가 있으면 틀린 글자를 AI가 고치고, 없으면 확인할 곳을 알려 줌 */
+function blDocAfterOcr(t) {
+  if (!OCR_USED || !t.trim()) { blDocModal(t); return; }
+  var ai = S.params._ai || {};
+  if (!ai.has) { blDocModal(t, false, 'ocr'); return; }
+  blDocStatus('AI가 틀린 글자를 고치는 중… (글만 보내요)');
+  call('aiFixOcr', { text: t }, 'silent').then(function (r) { blDocModal(r.text || t, false, r.skip ? 'ocr' : 'aifix'); })
+    .catch(function (e) { blDocModal(t, false, 'ocr'); toast('⚠ AI로 고치지 못했어요: ' + ((e && e.error) || '인터넷 연결을 확인해 주세요'), 5000); });
 }
 function blDocPaste() { blKeep(); blDocModal(''); }
 /** 읽은 글 확인 창: 틀린 글자를 고친 뒤 [칸에 넣기] */
-function blDocModal(text, busy) {
-  var ai = S.params._ai || {};
+function blDocModal(text, busy, how) {
+  var ai = S.params._ai || {}, sus = how ? ocrSuspects(text) : [];
   modal('<h2>나눔지 글 확인</h2>' +
     (busy ? '<div class="hint" id="bl_docst">읽는 중…</div>' : '<p class="muted" style="margin:.1rem 0 .4rem">' + (text ? '읽은 글이에요. 틀린 글자가 있으면 고친 뒤 [칸에 넣기]를 눌러 주세요.' : '교역자가 보낸 나눔지 글(카톡 · 한글 · 워드)을 복사해서 붙여넣으세요. 학생용 · 인도자용을 함께 넣어도 돼요.') + '</p>') +
+    (how === 'aifix' ? '<div class="hint" style="margin:0 0 .4rem">사진에서 읽은 글을 <b>AI가 틀린 글자만 고쳤어요</b>. 그래도 한 번 훑어봐 주세요.</div>' : '') +
+    (how === 'ocr' ? '<div class="hint warn" style="margin:0 0 .4rem">사진에서 읽은 글은 <b>\'기쁨\'처럼 ㅃ · ㅆ 들어간 글자</b>를 자주 틀려요. 꼭 확인해 주세요.' + (ai.has ? '' : ' (AI를 연결하면 자동으로 고쳐요)') + '</div>' : '') +
+    (sus.length ? '<p class="muted" style="margin:0 0 .4rem;font-size:.82rem">확인할 곳: <b>' + sus.map(esc).join(', ') + '</b></p>' : '') +
     '<textarea id="bl_doctext" rows="14" placeholder="2026.11.22. 인도자용\n『정답보다 방향(잠 3:5-6)』\n1. 질문…\n- 답…"' + (busy ? ' disabled' : '') + '>' + esc(text || '') + '</textarea>' +
     (ai.has && !busy ? '<label class="chk" style="margin-top:.5rem"><input type="checkbox" id="bl_docai"> 요약 · 묵상 초안도 AI에게 받기 <span class="muted">(글만 보내요 · 사진은 안 보내요)</span></label>' : '') +
     (busy ? '' : '<button class="btn" style="margin-top:.7rem" onclick="blDocApply()">칸에 넣기</button>') +
@@ -4834,7 +4859,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261207112557';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261212231320';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

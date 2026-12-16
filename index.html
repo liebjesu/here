@@ -91,6 +91,7 @@ svg.ic{width:1.25em;height:1.25em;flex:none;display:block}
 .hd .icon-btn .dot{top:7px;right:7px;width:8px;height:8px}
 .hd .logo img{height:34px!important}
 @media (max-width:380px){.fsseg{height:32px}.fsseg button{width:27px;height:26px}.hd .logo img{height:1.8rem}}
+.ptbl{width:100%;border-collapse:collapse;font-size:.8rem;margin:.3rem 0 .9rem}.ptbl th,.ptbl td{padding:.32rem .3rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.ptbl th{color:var(--sub);font-weight:700}
 /* ----- 상단 바 ----- */
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.6rem;margin:0 -16px;padding:.6rem 16px;
   background:rgba(246,247,251,.82);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px)}
@@ -1554,9 +1555,11 @@ function call(action, payload, quiet) {
   // 전체 보기(보기 전용)로 들어온 분: 고치는 요청은 보내지 않음
   if (S.viewOnly && (WRITE_RE.test(action) || action === 'batch')) { if (quiet !== 'silent') toast('보기 전용이에요. 고치기는 할 수 없어요'); return Promise.reject({ error: 'view' }); }
   if (!quiet) loading(true);
+  var t0 = Date.now(), kb = 0, wantV = !!(payload && '_v' in payload);
   return new Promise(function (resolve, reject) {
     var done = function (res) {
       loading(false);
+      perfLog(action, Date.now() - t0, res && res.ms, kb, res && res.same);
       if (!res || !res.ok) {
         // 들어와 있는데 인증이 풀렸으면 (예: 관리자가 연락처를 바꿈) 로그인 화면으로
         if (res && res.auth && S.user) { toast(res.error || '다시 로그인해 주세요'); logout(true, true); reject(res); return; }
@@ -1564,17 +1567,44 @@ function call(action, payload, quiet) {
       }
       if (res.role) { S.role = res.role; S.isSuper = !!res.isSuper; S.fin = !!res.fin; S.viewOnly = !!res.view; }
       if (res.token) S._token = res.token;   // 번호로 들어오면 서버가 주는 로그인 열쇠
-      resolve(res.data);
+      resolve(wantV ? { same: !!res.same, ver: res.ver || '', data: res.data } : res.data);
     };
     var fail = function (e) { loading(false); if (quiet !== 'silent') toast('인터넷 연결을 확인해 주세요'); reject(e); };
     if (IS_GAS) google.script.run.withSuccessHandler(done).withFailureHandler(fail).api(S.auth, action, payload || {});
     else if (window.APP_API) {
       // GitHub Pages: Apps Script 웹앱에 직접 요청 (text/plain 이라 CORS 사전요청 없음)
       fetch(window.APP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ auth: S.auth, action: action, p: payload || {} }), redirect: 'follow' })
-        .then(function (r) { return r.json(); }).then(done).catch(fail);
+        .then(function (r) { return r.text(); }).then(function (t) { kb = t.length / 1024; return JSON.parse(t); }).then(done).catch(fail);
     }
     else setTimeout(function () { done(MOCK.api(S.auth, action, payload || {})); }, 250);
   });
+}
+
+/* ---------- 속도 기록: 요청마다 걸린 시간 (설정 → 속도 기록) ----------
+   [때, 요청, 전체ms, 서버ms, 크기KB, 같음] · 이 기기에 최근 80번만 */
+var PERF = null;
+function perfLog(a, ms, sms, kb, same) {
+  if (!PERF) PERF = store('hs_perf') || [];
+  PERF.unshift([Date.now(), a, ms, sms == null ? -1 : sms, Math.round(kb * 10) / 10, same ? 1 : 0]);
+  if (PERF.length > 80) PERF.length = 80;
+  clearTimeout(perfLog._t); perfLog._t = setTimeout(function () { store('hs_perf', PERF); }, 2000);
+}
+function perfView() {
+  var L = PERF || store('hs_perf') || [];
+  if (!L.length) { toast('아직 기록이 없어요'); return; }
+  var sec = function (ms) { return (ms / 1000).toFixed(1) + '초'; }, by = {};
+  L.forEach(function (r) { var o = by[r[1]] = by[r[1]] || { n: 0, t: 0, s: 0, sn: 0 }; o.n++; o.t += r[2]; if (r[3] >= 0) { o.s += r[3]; o.sn++; } });
+  var sum = Object.keys(by).sort(function (a, b) { return by[b].t / by[b].n - by[a].t / by[a].n; }).map(function (k) {
+    var o = by[k]; return '<tr><td>' + esc(k) + '</td><td>' + o.n + '</td><td><b>' + sec(o.t / o.n) + '</b></td><td>' + (o.sn ? sec(o.s / o.sn) : '-') + '</td></tr>';
+  }).join('');
+  var rec = L.slice(0, 30).map(function (r) {
+    var d = new Date(r[0]);
+    return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</td><td>' + esc(r[1]) + (r[5] ? ' <small class="muted">같음</small>' : '') + '</td><td><b>' + sec(r[2]) + '</b></td><td>' + (r[3] >= 0 ? sec(r[3]) : '-') + '</td><td>' + (r[4] ? r[4] + 'KB' : '') + '</td></tr>';
+  }).join('');
+  modal('<h2>속도 기록</h2><p class="muted" style="font-size:.82rem;margin-top:0">전체: 누르고 답을 받기까지 · 서버: 구글 안에서 계산한 시간. 둘의 차이는 Apps Script를 부르고 오가는 시간이에요. \'같음\'은 바뀐 게 없어서 다시 받지 않은 요청이에요.</p>' +
+    '<h4>요청별 평균 (이 기기)</h4><table class="ptbl"><tr><th>요청</th><th>번</th><th>전체</th><th>서버</th></tr>' + sum + '</table>' +
+    '<h4>최근 30번</h4><table class="ptbl"><tr><th>때</th><th>요청</th><th>전체</th><th>서버</th><th>크기</th></tr>' + rec + '</table>' +
+    '<button class="btn light" onclick="PERF=[];unstore(\'hs_perf\');closeModal();toast(\'기록을 지웠어요\')">기록 지우기</button>');
 }
 
 /* ========================= 유틸 ========================= */
@@ -1675,7 +1705,7 @@ function cLabel(cls, short) {
 
 /* ========================= 빠르게 열기 (캐시) =========================
    한 번 본 화면은 지난 데이터로 바로 보여주고, 뒤에서 조용히 새 데이터를 받아 바뀐 게 있으면 다시 그립니다. */
-var CACHE = {}, ATT = {};
+var CACHE = {}, ATT = {}, CACHEV = {};   // CACHEV[열쇠] = 그 자료를 받은 서버 자료 버전
 function loadSpec(view, p) {
   switch (view) {
     case 'stats': return { key: 'stats', action: 'getStats', payload: {} };
@@ -1700,8 +1730,11 @@ function loadSpec(view, p) {
 }
 function refreshQuiet(view, spec) {
   if (OUT.q.length) return;   // 아직 보내지 않은 저장이 있으면 지금 화면(내가 바꾼 것)을 그대로 둠
-  call(spec.action, spec.payload, true).then(function (d) {
-    if (OUT.q.length) return;
+  var pl = {}; for (var k in spec.payload) pl[k] = spec.payload[k];
+  pl._v = CACHEV[spec.key] || '';
+  call(spec.action, pl, true).then(function (r) {
+    if (OUT.q.length || r.same) return;   // 바뀐 게 없음
+    var d = r.data; CACHEV[spec.key] = r.ver;
     var changed = JSON.stringify(d) !== JSON.stringify(CACHE[spec.key]);
     CACHE[spec.key] = d; if (changed) saveSnapSoon();
     if (changed && S.view === view && !$('modal').innerHTML) { if (view === 'bulletin') blKeep(); S.params._data = d; render(); }   // 주보 입력 중이면 쓰던 칸을 지킴
@@ -1711,8 +1744,12 @@ function refreshQuiet(view, spec) {
 function warmUp() {
   if (S._warm) return; S._warm = true; S._warmBusy = true;
   var sun = yearSunday();
-  call('prefetch', { date: sun }, 'silent').then(function (d) {
-    S._warmBusy = false;
+  call('prefetch', { date: sun, _v: '' }, 'silent').then(function (r) { applyPre(r.data, sun, r.ver); })
+    .catch(function () { S._warm = false; S._warmBusy = false; var w = $('warmbar'); if (w) w.remove(); });
+}
+/** 미리 받은 자료 넣기 (warmUp · 앱 열 때 start). force: 기본 자료(boot)도 바뀌었으니 자료 없는 화면도 다시 그림 */
+function applyPre(d, sun, ver, force) {
+    S._warmBusy = false; if (ver) S._ver = ver;
     var fresh = { stats: d.stats, newcomers: d.newcomers, notes: d.notes, notices: d.notices, ministry: d.ministry };
     if (d.tatt) fresh.tatt = d.tatt;
     for (var k in (d.more || {})) fresh[k] = d.more[k];
@@ -1720,14 +1757,14 @@ function warmUp() {
     for (var k2 in fresh) {
       if (k2 === cur && OUT.q.length) continue;   // 아직 보내는 중인 저장이 있으면 지금 화면 그대로
       if (k2 === cur && JSON.stringify(fresh[k2]) !== JSON.stringify(CACHE[k2])) changed = true;
-      CACHE[k2] = fresh[k2];
+      CACHE[k2] = fresh[k2]; if (ver) CACHEV[k2] = ver;
     }
-    if (!ATT[sun]) ATT[sun] = d.attendance;
+    if (!ATT[sun] && d.attendance) ATT[sun] = d.attendance;
     saveSnap();
     if ($('modal').innerHTML || S.dirty) { var w = $('warmbar'); if (w) w.remove(); return; }
-    if (S.view === 'home') render();
+    if (S.view === 'home' || (force && !cur)) render();
     else if (changed) { S.params._data = CACHE[cur]; render(); }
-  }).catch(function () { S._warm = false; S._warmBusy = false; var w = $('warmbar'); if (w) w.remove(); });
+    else { var w2 = $('warmbar'); if (w2) w2.remove(); }
 }
 
 /* ---------- 이 기기에 마지막 화면 자료 보관 (로그인 유지 기기만) → 다음에 열 때 기다리지 않고 바로 시작 ---------- */
@@ -1735,9 +1772,9 @@ var SNAP_KEY = 'hs_snap', SNAP_DAYS = 21;
 function saveSnap() {
   if (!S.boot || !S.user || !store('hs_login') || isPastYear()) return;   // 로그인 유지를 끈 기기 · 지난 해 자료는 보관하지 않음
   var c = {}; for (var k in CACHE) if (k.indexOf('student:') !== 0) c[k] = CACHE[k];
-  var v = { n: S.user, y: S.boot.year, t: Date.now(), boot: S.boot, role: S.role, isSuper: S.isSuper, fin: S.fin, cache: c };
+  var v = { n: S.user, y: S.boot.year, t: Date.now(), boot: S.boot, role: S.role, isSuper: S.isSuper, fin: S.fin, cache: c, v: S._ver || '', cv: CACHEV };
   try { localStorage.setItem(SNAP_KEY, JSON.stringify(v)); }
-  catch (e) { try { v.cache = {}; localStorage.setItem(SNAP_KEY, JSON.stringify(v)); } catch (e2) { unstore(SNAP_KEY); } }   // 자리가 모자라면 첫 화면 자료만
+  catch (e) { try { v.cache = {}; v.v = ''; v.cv = {}; localStorage.setItem(SNAP_KEY, JSON.stringify(v)); } catch (e2) { unstore(SNAP_KEY); } }   // 자리가 모자라면 첫 화면 자료만
 }
 function loadSnap(name) {
   var v = store(SNAP_KEY);
@@ -1933,7 +1970,7 @@ function tryLogin() {
 }
 function afterBoot(b) {
   S.boot = b; S.user = b.me.이름; S.auth.year = b.year; store('hs_about', b.about || '');
-  CACHE = {}; ATT = {}; S._warm = false; S.att = null;
+  CACHE = {}; ATT = {}; CACHEV = {}; S._ver = ''; S._warm = false; S.att = null;
   S.view = 'home'; S.params = {}; S.history = [];
   render(); loadOut(); saveSnapSoon();
 }
@@ -1950,7 +1987,7 @@ function logout(silent, again) {
   if (!silent && !confirm('로그아웃 할까요?')) return;
   var nm = S.auth && S.auth.name, yr = S.auth && S.auth.year;
   // 이 기기에 남은 로그인·화면 자료를 지움
-  clearLogin(); unstore(SNAP_KEY); S.user = null; S.auth = null; S.boot = null; S.role = ''; S.isSuper = false; S.fin = false; CACHE = {}; ATT = {}; S._warm = false; S.att = null; S.params = {};
+  clearLogin(); unstore(SNAP_KEY); S.user = null; S.auth = null; S.boot = null; S.role = ''; S.isSuper = false; S.fin = false; CACHE = {}; ATT = {}; CACHEV = {}; S._ver = ''; S._warm = false; S.att = null; S.params = {};
   closeModal();
   LOGIN.step = 'name'; LOGIN.code = ''; LOGIN.busy = false; LOGIN.year = LOGIN.defaultYear || LOGIN.year;
   if (again && nm) { LOGIN.name = nm; LOGIN.step = 'code'; LOGIN.year = yr || LOGIN.year; }   // 열쇠가 만료됨 → 번호만 다시
@@ -2927,6 +2964,7 @@ VIEWS.settings = function () {
     row('calendar', '연도 바꾸기', '지난 해 자료 보기', 'yearMenu()', esc(b.year) + ' ') +
     row('plusapp', canShowInstall() ? '홈 화면에 추가' : '홈 화면 추가 방법', canShowInstall() ? (PLAT.ios ? '아이폰' : '안드로이드') + ' 앱처럼 쓰기' : '아이폰 · 안드로이드 순서 보기 (다른 선생님 안내용)', 'installGuide()') +
     row('refresh', '새로 고침', '최신 버전 · 최신 자료로', 'safeReload(\'manual\')') +
+    (isAdmin() ? row('chart', '속도 기록', '요청마다 걸린 시간 (이 기기)', 'perfView()') : '') +
     (b.chatLink ? '<a class="set-row" href="' + esc(b.chatLink) + '" target="_blank"><span class="si">' + ic('chatbub') + '</span><span class="st"><b>교사 단톡방</b><small>문의 · 연락</small></span><span class="sv">' + ic('next') + '</span></a>' : '') +
     (isAdmin() && b.sheetUrl ? '<a class="set-row" href="' + esc(b.sheetUrl) + '" target="_blank"><span class="si">' + ic('sheet') + '</span><span class="st"><b>구글시트 연동</b><small>원본 시트 열기</small></span><span class="sv">' + ic('next') + '</span></a>' : '') +
     '</div>' +
@@ -4859,7 +4897,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261212231320';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261216231433';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5051,16 +5089,25 @@ function autoLogin() {
   if (snap) {
     // 지난번 자료로 바로 첫 화면 → 뒤에서 최신 자료로 맞춤
     S.auth.year = snap.y; S.boot = snap.boot; S.user = snap.n; S.role = snap.role; S.isSuper = !!snap.isSuper; S.fin = !!snap.fin;
-    CACHE = snap.cache || {}; ATT = {}; S._warm = true; S._warmBusy = true; S._snapOpen = true;
+    CACHE = snap.cache || {}; ATT = {}; CACHEV = snap.cv || {}; S._ver = snap.v || ''; S._warm = true; S._warmBusy = true; S._snapOpen = true;
     S.view = 'home'; S.params = {}; S.history = [];
     render(); loadOut();
   } else {
     $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty">' + esc(callName(saved.name)) + ', 여는 중…<br><small class="muted">구글시트에서 자료를 불러오고 있어요. 처음에는 10초쯤 걸릴 수 있어요.</small></div>';
   }
-  call('boot', { dev: devName() }, 'silent').then(function (b) {
+  // 보관 자료가 있으면 boot + prefetch 를 요청 한 번(start)으로. 가진 버전(_v)과 같으면 서버는 '같음'만 보냄
+  var useStart = !!(snap && snap.v && Object.keys(snap.cache || {}).length), sun0 = useStart ? yearSunday() : '';
+  (useStart ? call('start', { dev: devName(), date: sun0, _v: snap.v }, 'silent')
+    : call('boot', { dev: devName() }, 'silent').then(function (b) { return { boot: b }; })).then(function (r) {
     if (S._token) saveLogin(saved.name);   // 예전처럼 번호로 기억하던 기기 → 열쇠로 바꿔 보관
     S._snapOpen = false;
-    if (snap && S.user) softBoot(b); else afterBoot(b);
+    if (r.same) { S._warm = true; S._warmBusy = false; var w = $('warmbar'); if (w) w.remove(); saveSnapSoon(); return; }
+    var b = useStart ? r.data.boot : r.boot, pre = useStart ? r.data.pre : null;
+    if (snap && S.user && pre && S.boot && b.year === S.boot.year && b.me.이름 === S.user) {
+      S.boot = b; S.auth.year = b.year; store('hs_about', b.about || ''); S._warm = true;
+      applyPre(pre, sun0, r.ver, true);
+    }
+    else if (snap && S.user) softBoot(b); else afterBoot(b);
   }).catch(function (e) {
     S._snapOpen = false;
     if (snap && S.user && !(e && e.auth)) { S._warm = false; S._warmBusy = false; render(); toast('인터넷이 약해서 지난번 자료를 보여 드려요'); return; }
@@ -5132,7 +5179,7 @@ function stuSaveBoot() { var v = stuLoad(); if (v) { v.b = S.stu; stuStore(v); }
 function stuEnter(b) {
   S.stu = b; S.user = b.me.이름; S.role = ''; S.isSuper = false; S.fin = false; S.viewOnly = false;
   S.boot = { student: true, year: b.year, today: b.today, title: b.title, teachers: b.teachers || [], students: [], classes: [] };
-  CACHE = {}; ATT = {}; S.view = 'stuHome'; S.params = {}; S.history = [];
+  CACHE = {}; ATT = {}; CACHEV = {}; S._ver = ''; S.view = 'stuHome'; S.params = {}; S.history = [];
   applyFont(); render();
 }
 /** 로그인 유지한 학생 기기: 지난 자료로 바로 열고 뒤에서 새로 */

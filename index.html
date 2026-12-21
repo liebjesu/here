@@ -92,6 +92,10 @@ svg.ic{width:1.25em;height:1.25em;flex:none;display:block}
 .hd .logo img{height:34px!important}
 @media (max-width:380px){.fsseg{height:32px}.fsseg button{width:27px;height:26px}.hd .logo img{height:1.8rem}}
 .ptbl{width:100%;border-collapse:collapse;font-size:.8rem;margin:.3rem 0 .9rem}.ptbl th,.ptbl td{padding:.32rem .3rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.ptbl th{color:var(--sub);font-weight:700}
+.xdbar{display:flex;flex-wrap:wrap;gap:.35rem;margin:.1rem 0 .6rem}.xdbar .chip{margin:0}.xdbar .chip.xd{background:#f1ebfa;color:#5b3592;border-color:#d9c9f0}.xdbar .chip.add{background:#fff;border-style:dashed;color:var(--pri)}.xdbar .chip .ic{width:.95em;height:.95em;vertical-align:-.12em}
+.datebar.xd{background:linear-gradient(115deg,#efe7fb,#fff 70%);border-color:#d9c9f0}.datebar .xdn{color:#5b3592}
+.xdrow{display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px solid var(--line)}.xdgo{flex:1;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}.xdgo b{display:block}.xdgo span{font-size:.82rem;color:var(--sub)}
+.tbl th.xdc,.tbl td.xdc{background:#f6f1fd}.tbl th.xdc small{display:block;font-size:.65rem;color:#5b3592;font-weight:700}
 /* ----- 상단 바 ----- */
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.6rem;margin:0 -16px;padding:.6rem 16px;
   background:rgba(246,247,251,.82);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px)}
@@ -2713,7 +2717,7 @@ function createYear(y) {
 
 VIEWS.home = function () {
   var b = S.boot, n = b.latestNotice;
-  var hc = homeClass(), sun = yearSunday(), fut = isFutureYear();
+  var hc = homeClass(), sun = yearSunday(), fut = isFutureYear(), xdT = !fut && !isPastYear() ? attDayOf(todayStr()) : null;
   // 메뉴: 흰 카드 + 아이콘 둘레만 옅은 색. 화면 폭 · 글씨 크기에 맞춰 줄 수가 자동으로 바뀜 (보통 4열)
   var gi = 0, GN = [];
   var G = function (title, items) { if (!items) return ''; GN.push(title); return '<div class="mgroup" id="mg' + (gi++) + '"><h3 class="mg-h">' + title + '</h3><div class="mgrid">' + items + '</div></div>'; };
@@ -2728,8 +2732,8 @@ VIEWS.home = function () {
     (S._warmBusy ? '<div class="warmbar" id="warmbar"><i></i>' + (S._snapOpen ? '지난번 자료로 먼저 열었어요 · 최신 자료로 맞추는 중' : '모든 메뉴 자료를 미리 받는 중이에요 · 다 받으면 메뉴가 바로 열려요') + '</div>' : '') +
     '<div class="hx">' +
     '<div class="welcome"><div><b>' + esc(callName(S.user)) + ',</b><span>' + greet() + (isAdmin() ? ' <button class="gedit" onclick="greetForm()" aria-label="인사말 고치기">' + ic('pen') + '</button>' : '') + '</span></div><i class="wb">' + brandName() + '</i></div>' +
-    '<div class="hero2"><button class="main-att" onclick="openAttend()"><span class="tx"><small>' + ic('calendar') + shortD(sun) + ' 주일예배</small>' +
-    '<b>' + (hc ? esc(hc) + '반 출석 체크' : '출석 체크') + '</b><p>' + attLine(sun, fut) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
+    '<div class="hero2"><button class="main-att" onclick="openAttend()"><span class="tx"><small>' + ic('calendar') + (xdT ? shortD(todayStr()) + ' ' + esc(xdT.이름) : shortD(sun) + ' 주일예배') + '</small>' +
+    '<b>' + (hc ? esc(hc) + '반 출석 체크' : '출석 체크') + '</b><p>' + (xdT ? '오늘은 ' + esc(xdT.이름) + '! 함께한 친구들을 기록해 주세요.' : attLine(sun, fut)) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
     myAttCard() + '</div>' +
     weekCard(n) + memoCard() + rqCard() + birthdayCard() + installBanner() + '</div>' +
     G('학생 · 우리 반', M('student', '학생 명단', 'students', 't-blue', '학생 명단 연락처 반') +
@@ -3298,9 +3302,9 @@ function meetForm(id) {
 /* ---------- 출석 체크 ---------- */
 function openAttend() { S.att = null; go('attend'); }
 VIEWS.attend = function () {
-  if (!S.att) S.att = { date: yearSunday(), cls: homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false };
-  var a = S.att;
-  var datebar = '<div class="datebar"><button onclick="attDate(-7)" aria-label="지난주">' + ic('back') + '</button><div class="d">' + fmtD(a.date) + '<small>' + (a.date === attSunday() ? (isFutureDay(a.date) ? '이번 주일 · 출석 대기' : '이번 주일') : a.date === firstSundayOf(viewYear()) ? viewYear() + '년 첫 주일' : isFutureDay(a.date) ? '다가올 주일' : '화살표로 날짜 바꾸기') + '</small></div><button onclick="attDate(7)" aria-label="다음주">' + ic('next') + '</button></div>';
+  if (!S.att) S.att = { date: attStartDate(), cls: homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false };
+  var a = S.att, xd = attDayOf(a.date);
+  var datebar = '<div class="datebar' + (xd ? ' xd' : '') + '"><button onclick="attStep(-1)" aria-label="앞 날짜">' + ic('back') + '</button><div class="d">' + fmtD(a.date) + '<small>' + (xd ? '<b class="xdn">' + esc(xd.이름) + '</b>' + (a.date === todayStr() ? ' · 오늘' : isFutureDay(a.date) ? ' · 다가올 날' : '') : a.date === attSunday() ? (isFutureDay(a.date) ? '이번 주일 · 출석 대기' : '이번 주일') : a.date === firstSundayOf(viewYear()) ? viewYear() + '년 첫 주일' : isFutureDay(a.date) ? '다가올 주일' : '화살표로 날짜 바꾸기') + '</small></div><button onclick="attStep(1)" aria-label="다음 날짜">' + ic('next') + '</button></div>' + xdBar(a.date);
   if (!a.loaded && ATT[a.date]) { applyAtt(ATT[a.date]); refreshAtt(a.date); }
   if (!a.loaded) { loadAttendance(); return topbar('출석 체크') + datebar + '<div class="empty load">불러오는 중…</div>'; }
 
@@ -3333,14 +3337,14 @@ VIEWS.attend = function () {
   var fu = isFutureDay(a.date);
   return topbar(a.cls + '반 출석') + datebar +
     '<div class="chips">' + chips + '</div>' +
-    (fu ? '<div class="hint warm" style="margin:0 0 .6rem">' + ic('calendar') + '<span><b>' + fmtD(a.date) + '</b>은 아직 오지 않은 주일이에요.<br>그날 친구들을 만나고 체크해 주세요. 지금은 명단만 볼 수 있어요.</span></div>'
+    (fu ? '<div class="hint warm" style="margin:0 0 .6rem">' + ic('calendar') + '<span><b>' + fmtD(a.date) + '</b>은 아직 오지 않은 ' + (xd ? '날' : '주일') + '이에요.<br>그날 친구들을 만나고 체크해 주세요. 지금은 명단만 볼 수 있어요.</span></div>'
       : '<p class="muted" style="margin:0 0 .3rem">이름을 누르면 <b class="g">출석</b>, 한 번 더 누르면 결석으로 바뀝니다.</p>') +
     '<div class="stulist">' + rows + '</div>' +
     '<div class="row" style="margin-top:.6rem"><button class="btn light small" onclick="allPresent()">모두 출석</button>' +
     '<button class="btn light small" onclick="S.att.showAll=!S.att.showAll;render()">' + (a.showAll ? '재적만 보기' : '장결·타교회 (' + hiddenCnt + ')') + '</button>' +
     '<button class="btn light small" onclick="studentForm(null,\'' + a.cls + '\')">학생 추가</button></div>' +
     '<div class="savebar"><div class="in"><div class="sum"><span class="g">출석 ' + nP + '</span><br><span class="r">결석 ' + (list.length - nP) + '</span></div>' +
-    '<button class="btn ' + (S.dirty ? 'ok' : 'light') + '" onclick="saveAtt()"' + (fu ? ' disabled' : '') + '>' + (fu ? '주일에 체크' : S.dirty ? '저장하기' : '저장됨') + '</button></div></div>';
+    '<button class="btn ' + (S.dirty ? 'ok' : 'light') + '" onclick="saveAtt()"' + (fu ? ' disabled' : '') + '>' + (fu ? (xd ? '그날 체크' : '주일에 체크') : S.dirty ? '저장하기' : '저장됨') + '</button></div></div>';
 };
 function applyAtt(rows) {
   S.att.marks = {}; S.att.reasons = {}; S.att.touched = {};
@@ -3365,14 +3369,77 @@ function refreshAtt(date) {
   }).catch(function () {});
 }
 function attClass(c) { S.att.cls = c; render(); window.scrollTo(0, 0); }
-function attDate(n) {
-  var nd = addDays(S.att.date, n);
-  if (nd.slice(0, 4) !== viewYear()) { toast(viewYear() + '년 주일만 볼 수 있어요. 다른 해는 위에서 연도를 바꿔 주세요'); return; }
+function attDate(n) { attStep(n > 0 ? 1 : -1); }
+/* ---------- 특별 출석일: 주일 말고 출석을 받는 날 (특별새벽기도회 · 수련회 …) ----------
+   시트 '특별출석' 탭(ID · 날짜 · 이름 · 만든이). 화살표는 주일과 이 날들을 차례로 오감. 주일 출석 통계에는 넣지 않음 */
+function attDays() { return ((S.boot && S.boot.attDays) || []).slice().sort(function (a, b) { return a.날짜 < b.날짜 ? -1 : 1; }); }
+function attDayOf(d) { return attDays().filter(function (x) { return x.날짜 === d; })[0] || null; }
+/** 출석 체크를 열 때 날짜: 오늘이 특별 출석일이면 오늘, 아니면 예전처럼 주일 */
+function attStartDate() { var t = todayStr(); return viewYear() === t.slice(0, 4) && attDayOf(t) ? t : yearSunday(); }
+function attStep(dir) {
+  var cur = S.att.date, wd = parseD(cur).getDay();
+  var sun = dir > 0 ? addDays(cur, 7 - wd) : addDays(cur, wd ? -wd : -7);
+  var xs = attDays().map(function (x) { return x.날짜; }).filter(function (d) { return dir > 0 ? d > cur && d < sun : d < cur && d > sun; });
+  attGo(xs.length ? (dir > 0 ? xs[0] : xs[xs.length - 1]) : sun);
+}
+function attGo(nd) {
+  if (nd.slice(0, 4) !== viewYear()) { toast(viewYear() + '년 날짜만 볼 수 있어요. 다른 해는 위에서 연도를 바꿔 주세요'); return; }
   if (S.dirty && !confirm('저장하지 않은 출석이 있어요.\n저장하지 않고 날짜를 바꿀까요?')) return;
-  S.att.date = nd; S.att.loaded = false; S.dirty = false; render();
+  closeModal(); S.att.date = nd; S.att.loaded = false; S.dirty = false; render();
+}
+/** 날짜 줄 아래: 가까운 특별 출석일 칩 + [다른 날 출석] */
+function xdBar(cur) {
+  var L = attDays(), pv = L.filter(function (x) { return x.날짜 < cur && x.날짜 >= addDays(cur, -7); }).pop(), nx = L.filter(function (x) { return x.날짜 > cur && x.날짜 <= addDays(cur, 7); })[0];
+  var near = [pv, nx].filter(Boolean);   // 앞 · 뒤 가장 가까운 날만 (나머지는 화살표 · [다른 날 출석])
+  if (!near.length && !canWrite() && !attDays().length) return '';
+  return '<div class="xdbar">' + (cur !== attStartDate() && parseD(cur).getDay() !== 0 ? '<button class="chip" onclick="attGo(attStartDate())">주일로</button>' : '') +
+    near.map(function (x) { return '<button class="chip xd" onclick="attGo(\'' + x.날짜 + '\')">' + shortD(x.날짜) + ' ' + esc(x.이름) + '</button>'; }).join('') +
+    '<button class="chip add" onclick="xdSheet()">' + ic('calendar') + ' 다른 날 출석' + (attDays().length ? ' (' + attDays().length + ')' : '') + '</button></div>';
+}
+var XD_NAMES = ['특별새벽기도회', '수련회', '부흥회', '절기 예배', '행사'];
+function xdSheet() {
+  var t = todayStr(), d0 = parseD(t).getDay() ? t : addDays(t, 1), mineOk = function (x) { return isAdmin() || (canWrite() && x.만든이 === S.user); };
+  var list = attDays().map(function (x) {
+    return '<div class="xdrow"><button class="xdgo" onclick="attGo(\'' + x.날짜 + '\')"><b>' + fmtD(x.날짜) + '</b><span>' + esc(x.이름) + (x.만든이 ? ' · ' + esc(x.만든이) : '') + '</span></button>' +
+      (mineOk(x) ? '<button class="btn light small" onclick="xdDel(\'' + x.ID + '\')">지우기</button>' : '') + '</div>';
+  }).join('') || '<p class="muted">아직 만든 날이 없어요.</p>';
+  var form = canWrite() ? '<div class="card" style="margin:.6rem 0"><h3 style="margin-top:0">날 만들기</h3>' +
+    '<label>이름</label><input id="xd_n" placeholder="예) 특별새벽기도회"><div class="wchips" style="margin:.3rem 0">' + XD_NAMES.map(function (n) { return '<button type="button" onclick="$(\'xd_n\').value=\'' + n + '\'">' + n + '</button>'; }).join('') + '</div>' +
+    '<div class="row"><div style="flex:1"><label>날짜</label><input id="xd_d" type="date" value="' + d0 + '" min="' + viewYear() + '-01-01" max="' + viewYear() + '-12-31"></div>' +
+    '<div style="flex:1"><label>끝날 (여러 날이면)</label><input id="xd_e" type="date" min="' + viewYear() + '-01-01" max="' + viewYear() + '-12-31"></div></div>' +
+    '<p class="muted" style="font-size:.8rem;margin:.3rem 0">끝날을 넣으면 그 사이 날마다 만들어요. 주일은 원래 출석 날이라 빼요.</p>' +
+    '<button class="btn" onclick="xdAdd()">만들기</button></div>' : '';
+  modal('<h2>다른 날 출석</h2><p class="muted" style="margin-top:0;font-size:.85rem">주일 말고 학생 출석을 받는 날이에요. 만들면 출석 체크에서 화살표로 그날로 갈 수 있어요. 주일 출석 통계(최근 4주 · 12주 · 출석률)에는 들어가지 않아요.</p>' + form + '<h4>' + esc(viewYear()) + '년 만든 날</h4>' + list);
+}
+function xdAdd() {
+  var n = ($('xd_n').value || '').trim() || '특별 출석', d = $('xd_d').value, e = $('xd_e').value || d;
+  if (!d) { toast('날짜를 골라 주세요'); return; }
+  if (e < d) { var tmp = d; d = e; e = tmp; }
+  var have = {}, days = []; attDays().forEach(function (x) { have[x.날짜] = 1; });
+  for (var x = d; x <= e && days.length < 31; x = addDays(x, 1)) if (parseD(x).getDay() && !have[x]) days.push(x);
+  if (!days.length) { toast(parseD(d).getDay() ? '이미 만든 날이에요' : '주일은 원래 출석 날이에요'); return; }
+  if (days[0].slice(0, 4) !== viewYear() || days[days.length - 1].slice(0, 4) !== viewYear()) { toast(viewYear() + '년 날짜만 넣을 수 있어요'); return; }
+  call('batch', { ops: days.map(function (dd) { return { opId: newId('xd'), action: 'saveTabRow', p: { tab: '특별출석', row: { 날짜: dd, 이름: n } } }; }) }).then(function (res) {
+    var ok = 0, err = '';
+    (res || []).forEach(function (r) { if (r.ok && r.data) { S.boot.attDays = (S.boot.attDays || []).concat([r.data]); ok++; } else if (!r.ok) err = r.error; });
+    saveSnapSoon();
+    if (!ok) { toast(err || '만들지 못했어요'); return; }
+    toast(n + ' ' + ok + '일을 만들었어요' + (err ? ' · ' + err : ''));
+    if (S.view === 'attend' && S.att) attGo(days[0] >= todayStr() || !attDayOf(todayStr()) ? days.filter(function (dd) { return attDayOf(dd); })[0] : todayStr()); else closeModal();
+  }).catch(function () {});
+}
+function xdDel(id) {
+  var x = attDays().filter(function (r) { return r.ID === id; })[0]; if (!x) return;
+  var n = ATT[x.날짜] ? ATT[x.날짜].length : -1;
+  if (!confirm(fmtD(x.날짜) + ' \'' + x.이름 + '\'을 지울까요?\n' + (n === 0 ? '아직 넣은 출석은 없어요.' : '그날 넣은 학생 출석' + (n > 0 ? ' ' + n + '명' : '') + '도 함께 지워져요.'))) return;
+  call('deleteTabRow', { tab: '특별출석', id: id }).then(function () {
+    S.boot.attDays = (S.boot.attDays || []).filter(function (r) { return r.ID !== id; }); delete ATT[x.날짜]; saveSnapSoon();
+    toast('지웠어요');
+    if (S.att && S.att.date === x.날짜) { S.dirty = false; attGo(attStartDate()); } else xdSheet();
+  }).catch(function () {});
 }
 function touch(id) { var s = stuById(id); if (s) S.att.touched[s.반] = 1; S.dirty = true; }
-function attFutureBlock() { if (S.att && isFutureDay(S.att.date)) { toast('아직 오지 않은 주일이에요. 그날 체크해 주세요'); return true; } return false; }
+function attFutureBlock() { if (S.att && isFutureDay(S.att.date)) { toast('아직 오지 않은 ' + (attDayOf(S.att.date) ? '날' : '주일') + '이에요. 그날 체크해 주세요'); return true; } return false; }
 function mark(id) { if (attFutureBlock()) return; S.att.marks[id] = S.att.marks[id] === '출석' ? '결석' : '출석'; touch(id); render(); }
 function allPresent() {
   if (attFutureBlock()) return;
@@ -3808,21 +3875,21 @@ VIEWS.sheet = function (p) {
     }
     var cnt = 0, days = 0;
     var cells = dl.map(function (d, i) {
-      var r = map[s.ID + '|' + d];
+      var r = map[s.ID + '|' + d], sp = !!attDayOf(d);
       if (miss(s.반, d)) return '<td class="ms" title="이 반은 이날 출석을 안 넣었어요">?</td>';
-      days++;
-      if (!r) return '<td></td>';
+      if (!sp) days++;
+      if (!r) return '<td' + (sp ? ' class="xdc"' : '') + '></td>';
       var t = r[3] ? ' title="' + esc(r[3]) + '"' : '';
-      if (r[2] === '출석') { cnt++; tot[i]++; return '<td class="o"' + t + '>O</td>'; }
+      if (r[2] === '출석') { if (!sp) cnt++; tot[i]++; return '<td class="o' + (sp ? ' xdc' : '') + '"' + t + '>O</td>'; }
       return '<td class="x"' + t + '>' + (r[3] ? '·' : '') + '</td>';
     }).join('');
     body += '<tr class="clk" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + esc(s.이름) + (s.상태 !== '재적' ? ' <span class="muted">(' + esc(s.상태) + ')</span>' : '') +
       ((nb[s.ID] || []).length ? '<button class="nbtn" title="최근 면담" onclick="event.stopPropagation();noteModal(\'' + s.ID + '\')">' + ic('chat') + '</button>' : '') + '</td>' + cells +
       '<td><b>' + cnt + '</b></td><td>' + (days ? Math.round(cnt / days * 100) + '%' : '-') + '</td></tr>';
   });
-  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { return '<th' + (missD[d] ? ' class="ms" title="출석을 안 넣은 반이 있어요"' : '') + '>' + shortD(d) + (missD[d] ? ' ⚠' : '') + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
+  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { var sp = attDayOf(d); return '<th' + (missD[d] ? ' class="ms" title="출석을 안 넣은 반이 있어요"' : sp ? ' class="xdc" title="' + esc(sp.이름) + ' (출석률에는 안 넣음)"' : '') + '>' + shortD(d) + (missD[d] ? ' ⚠' : sp ? '<small>' + esc(sp.이름.slice(0, 4)) + '</small>' : '') + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
   var tfoot = '<tr><td class="c1"></td><td class="c2">출석 합계</td>' + tot.map(function (n) { return '<td>' + n + '</td>'; }).join('') + '<td colspan="2">' + list.length + '명</td></tr>';
-  return head + '<p class="muted" style="margin:0">O = 출석 · 빨간 칸 = 결석 (· 은 결석 이유 있음, 마우스를 올리면 보여요) · <span class="lg-ms"></span> ? = 그 반이 그날 출석을 안 넣음 · 이름을 누르면 학생 정보 · 말풍선을 누르면 최근 면담</p>' +
+  return head + '<p class="muted" style="margin:0">O = 출석 · 빨간 칸 = 결석 (· 은 결석 이유 있음, 마우스를 올리면 보여요) · <span class="lg-ms"></span> ? = 그 반이 그날 출석을 안 넣음 · 보라 칸 = 다른 날 출석(출석률에는 안 넣음) · 이름을 누르면 학생 정보 · 말풍선을 누르면 최근 면담</p>' +
     (missL.length ? '<div class="missbox">⚠ <b>출석을 안 넣은 주일 ' + missL.length + '번</b> (반 전체가 비어 있어요 · 출석률에서는 빼고 셈)<br>' + missL.join('<br>') + '</div>' : '') +
     (isWide() ? '' : '<div class="hint">PC나 태블릿에서 [PC 넓게 보기]로 보면 한눈에 보여요. 휴대폰에서는 옆으로 밀어서 보세요.</div>') +
     '<div class="tblwrap"><table class="tbl"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + tfoot + '</tfoot></table></div>';
@@ -4897,7 +4964,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261216231433';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261221195412';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

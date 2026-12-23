@@ -1554,8 +1554,81 @@ var S = {           // 앱 상태
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
 function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
+/* ---------- 빠른 길 (Cloudflare) ----------
+   읽기 요청만 먼저 window.EDGE_API(기억해 둔 답)에 묻고, 조금이라도 이상하면 바로 원래 길(APP_API = Apps Script)로 다시 묻는다.
+   저장 · 번호 로그인은 늘 원래 길. 저장한 뒤에는 /bump 로 '기억을 버리라'고 알린다.
+   끄기: config.js 의 EDGE_API 를 비움(edge.ps1 -Off) · 이 기기만: 설정 → 속도 기록 */
+var EDGE_READ = /^(start|boot|prefetch|get(Attendance|AttendanceRange|Stats|Student|Newcomers|Notes|Notices|Ministry|Teachers|Grace|StuApp|Report|Directory|Requests|Tab)|stu(Boot|Bulletin|People|Me|Grace))$/;
+var EDGE_KEEP = /^(get|boot|prefetch|start|ai|geo|loginInfo|stu(Boot|Bulletin|People|Me|Grace)$)/;   // 자료를 바꾸지 않는 요청
+var EDGE = { hold: 0, soft: 0, t: null }, EDGE_HEAD_MS = 2500, EDGE_SLOW_MS = 6000;
+function edgeRest() { return store('hs_edge_rest') || { t: 0, n: 0 }; }
+function edgeReady() { return !!(window.EDGE_API && !IS_GAS && window.AbortController && S.auth && S.auth.token && !S.auth.code); }
+function edgeOn(action) { return edgeReady() && EDGE_READ.test(action) && !EDGE.hold && !store('hs_edge_bump') && !store('hs_edge_off') && Date.now() > edgeRest().t; }
+/** 빠른 길을 잠시 쉼: 1분 → 2분 → 4분 … 최대 30분 뒤 저절로 다시 해 봄 */
+function edgeTrip() { var n = edgeRest().n + 1; EDGE.soft = 0; store('hs_edge_rest', { t: Date.now() + Math.min(30, Math.pow(2, n - 1)) * 60e3, n: n }); }
+function edgePost(path, text, ms) {
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms);
+  return fetch(window.EDGE_API + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text, signal: c.signal, keepalive: path === '/bump' })
+    .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('edge ' + r.status); return r; }, function (e) { clearTimeout(t); throw e; });
+}
+function parseRes(t) { var d = JSON.parse(t); return { res: d, kb: t.length / 1024 }; }
+/** 원래 길: Apps Script 웹앱에 직접 (text/plain 이라 CORS 사전요청 없음) */
+function sendDirect(text) {
+  return fetch(window.APP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text, redirect: 'follow' })
+    .then(function (r) { return r.text(); }).then(parseRes);
+}
+function send(action, p) {
+  var q = {}; for (var k in p) if (k !== '_rc' && k !== '_fresh') q[k] = p[k];
+  var plain = JSON.stringify({ auth: S.auth, action: action, p: q });
+  if (EDGE_READ.test(action) && !EDGE.hold && !EDGE.t && store('hs_edge_bump')) edgeBump();   // 못 알린 저장이 남아 있으면 먼저 다시 알림
+  if (!edgeOn(action)) {
+    var d = sendDirect(plain);
+    if (!EDGE_KEEP.test(action)) d.then(edgeBump, edgeBump);   // 답을 못 받았어도 저장은 됐을 수 있으니 알림
+    return d;
+  }
+  return new Promise(function (ok, no) {
+    var over = false, edgeDead = false, dirErr = null, dir = false, hard = false, slow;
+    var win = function (x) { if (over) return; over = true; clearTimeout(slow); ok(x); };
+    var goDirect = function () {
+      if (dir || over) return; dir = true;
+      sendDirect(plain).then(function (x) {
+        if (over) return;
+        if (hard) edgeTrip(); else if (++EDGE.soft >= 3) edgeTrip();   // 원래 길은 되는데 빠른 길만 안 됨
+        win(x);
+      }, function (e) { dirErr = e; if (edgeDead && !over) { over = true; no(e); } });   // 둘 다 안 됨 = 인터넷 문제 → 빠른 길 탓이 아님
+    };
+    slow = setTimeout(goDirect, EDGE_SLOW_MS);   // 답이 늦으면 원래 길에도 물어 먼저 온 답을 씀 (읽기라서 두 번 물어도 괜찮음)
+    var head = false;
+    edgePost('/', JSON.stringify({ auth: S.auth, action: action, p: p }), EDGE_HEAD_MS)
+      .then(function (r) { head = true; return r.text(); }).then(parseRes)
+      .then(function (x) {
+        if (x.res.edgeFail || typeof x.res.ok !== 'boolean') throw new Error('edgeFail');
+        if (!over) { EDGE.soft = 0; if (edgeRest().n) unstore('hs_edge_rest'); }
+        win(x);
+      }).catch(function () { edgeDead = true; hard = !head; if (dirErr && !over) { over = true; no(dirErr); return; } goDirect(); });
+  });
+}
+/** 저장했다고 빠른 길에 알림. 알릴 때까지 이 기기는 원래 길만 쓰고, 안 되면 계속 다시 알림 (앱을 다시 열어도) */
+function edgeBump() {
+  if (!edgeReady()) return;
+  EDGE.hold++; store('hs_edge_bump', Date.now()); clearTimeout(EDGE.t); EDGE.t = null;
+  var mark = store('hs_edge_bump');
+  edgePost('/bump', JSON.stringify({ auth: S.auth }), 5000).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) throw new Error('bump');
+    EDGE.hold--; if (store('hs_edge_bump') === mark) unstore('hs_edge_bump');
+  }).catch(function () { EDGE.hold--; clearTimeout(EDGE.t); EDGE.t = setTimeout(function () { EDGE.t = null; edgeBump(); }, 20000); });
+}
+function edgeState() {
+  if (!window.EDGE_API) return '아직 연결하지 않음';
+  if (store('hs_edge_off')) return '이 기기에서 끔 (원래 길로 받는 중)';
+  var r = edgeRest(); if (Date.now() < r.t) return '쉬는 중 (원래 길로 받는 중 · ' + Math.ceil((r.t - Date.now()) / 60e3) + '분 뒤 다시 해 봄)';
+  return store('hs_edge_bump') ? '저장을 알리는 중 (원래 길로 받는 중)' : '켜짐';
+}
+function edgeToggle() { if (store('hs_edge_off')) unstore('hs_edge_off'); else store('hs_edge_off', 1); unstore('hs_edge_rest'); perfView(); }
+
 var WRITE_RE = /^(save|delete|add|create|promote|assign|bulk|fill|reply|comment|done)/;
-function call(action, payload, quiet) {
+/** onChk: 빠른 길이 조금 지난 답을 줬을 때, 화면에 쓴 뒤 최신인지 한 번 더 확인하는 일 */
+function call(action, payload, quiet, onChk) {
   // 전체 보기(보기 전용)로 들어온 분: 고치는 요청은 보내지 않음
   if (S.viewOnly && (WRITE_RE.test(action) || action === 'batch')) { if (quiet !== 'silent') toast('보기 전용이에요. 고치기는 할 수 없어요'); return Promise.reject({ error: 'view' }); }
   if (!quiet) loading(true);
@@ -1563,7 +1636,7 @@ function call(action, payload, quiet) {
   return new Promise(function (resolve, reject) {
     var done = function (res) {
       loading(false);
-      perfLog(action, Date.now() - t0, res && res.ms, kb, res && res.same);
+      perfLog(action, Date.now() - t0, res && res.edge === 'hit' ? null : res && res.ms, kb, res && res.same, res && res.edge);
       if (!res || !res.ok) {
         // 들어와 있는데 인증이 풀렸으면 (예: 관리자가 연락처를 바꿈) 로그인 화면으로
         if (res && res.auth && S.user) { toast(res.error || '다시 로그인해 주세요'); logout(true, true); reject(res); return; }
@@ -1572,13 +1645,14 @@ function call(action, payload, quiet) {
       if (res.role) { S.role = res.role; S.isSuper = !!res.isSuper; S.fin = !!res.fin; S.viewOnly = !!res.view; }
       if (res.token) S._token = res.token;   // 번호로 들어오면 서버가 주는 로그인 열쇠
       resolve(wantV ? { same: !!res.same, ver: res.ver || '', data: res.data } : res.data);
+      if (res.chk && onChk) setTimeout(onChk, 60);
     };
     var fail = function (e) { loading(false); if (quiet !== 'silent') toast('인터넷 연결을 확인해 주세요'); reject(e); };
     if (IS_GAS) google.script.run.withSuccessHandler(done).withFailureHandler(fail).api(S.auth, action, payload || {});
     else if (window.APP_API) {
-      // GitHub Pages: Apps Script 웹앱에 직접 요청 (text/plain 이라 CORS 사전요청 없음)
-      fetch(window.APP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ auth: S.auth, action: action, p: payload || {} }), redirect: 'follow' })
-        .then(function (r) { return r.text(); }).then(function (t) { kb = t.length / 1024; return JSON.parse(t); }).then(done).catch(fail);
+      var pl = payload || {};
+      if (onChk) { pl = {}; for (var k in payload) pl[k] = payload[k]; pl._rc = 1; }
+      send(action, pl).then(function (x) { kb = x.kb; done(x.res); }).catch(fail);
     }
     else setTimeout(function () { done(MOCK.api(S.auth, action, payload || {})); }, 250);
   });
@@ -1587,15 +1661,14 @@ function call(action, payload, quiet) {
 /* ---------- 속도 기록: 요청마다 걸린 시간 (설정 → 속도 기록) ----------
    [때, 요청, 전체ms, 서버ms, 크기KB, 같음] · 이 기기에 최근 80번만 */
 var PERF = null;
-function perfLog(a, ms, sms, kb, same) {
+function perfLog(a, ms, sms, kb, same, edge) {
   if (!PERF) PERF = store('hs_perf') || [];
-  PERF.unshift([Date.now(), a, ms, sms == null ? -1 : sms, Math.round(kb * 10) / 10, same ? 1 : 0]);
+  PERF.unshift([Date.now(), a, ms, sms == null ? -1 : sms, Math.round(kb * 10) / 10, same ? 1 : 0, edge || '']);
   if (PERF.length > 80) PERF.length = 80;
   clearTimeout(perfLog._t); perfLog._t = setTimeout(function () { store('hs_perf', PERF); }, 2000);
 }
 function perfView() {
   var L = PERF || store('hs_perf') || [];
-  if (!L.length) { toast('아직 기록이 없어요'); return; }
   var sec = function (ms) { return (ms / 1000).toFixed(1) + '초'; }, by = {};
   L.forEach(function (r) { var o = by[r[1]] = by[r[1]] || { n: 0, t: 0, s: 0, sn: 0 }; o.n++; o.t += r[2]; if (r[3] >= 0) { o.s += r[3]; o.sn++; } });
   var sum = Object.keys(by).sort(function (a, b) { return by[b].t / by[b].n - by[a].t / by[a].n; }).map(function (k) {
@@ -1603,9 +1676,10 @@ function perfView() {
   }).join('');
   var rec = L.slice(0, 30).map(function (r) {
     var d = new Date(r[0]);
-    return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</td><td>' + esc(r[1]) + (r[5] ? ' <small class="muted">같음</small>' : '') + '</td><td><b>' + sec(r[2]) + '</b></td><td>' + (r[3] >= 0 ? sec(r[3]) : '-') + '</td><td>' + (r[4] ? r[4] + 'KB' : '') + '</td></tr>';
+    return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</td><td>' + esc(r[1]) + (r[5] ? ' <small class="muted">같음</small>' : '') + (r[6] === 'hit' ? ' <small class="g">⚡</small>' : '') + '</td><td><b>' + sec(r[2]) + '</b></td><td>' + (r[3] >= 0 ? sec(r[3]) : '-') + '</td><td>' + (r[4] ? r[4] + 'KB' : '') + '</td></tr>';
   }).join('');
-  modal('<h2>속도 기록</h2><p class="muted" style="font-size:.82rem;margin-top:0">전체: 누르고 답을 받기까지 · 서버: 구글 안에서 계산한 시간. 둘의 차이는 Apps Script를 부르고 오가는 시간이에요. \'같음\'은 바뀐 게 없어서 다시 받지 않은 요청이에요.</p>' +
+  modal('<h2>속도 기록</h2><p class="muted" style="font-size:.82rem;margin-top:0">전체: 누르고 답을 받기까지 · 서버: 구글 안에서 계산한 시간. 둘의 차이는 Apps Script를 부르고 오가는 시간이에요. \'같음\'은 바뀐 게 없어서 다시 받지 않은 요청, ⚡는 빠른 길이 기억해 둔 답이에요.</p>' +
+    '<div class="card" style="margin:.4rem 0"><b>빠른 길</b> · ' + edgeState() + (window.EDGE_API ? '<br><button class="btn light small" style="margin-top:.4rem" onclick="edgeToggle()">이 기기에서 ' + (store('hs_edge_off') ? '켜기' : '끄기') + '</button>' : '') + '</div>' +
     '<h4>요청별 평균 (이 기기)</h4><table class="ptbl"><tr><th>요청</th><th>번</th><th>전체</th><th>서버</th></tr>' + sum + '</table>' +
     '<h4>최근 30번</h4><table class="ptbl"><tr><th>때</th><th>요청</th><th>전체</th><th>서버</th><th>크기</th></tr>' + rec + '</table>' +
     '<button class="btn light" onclick="PERF=[];unstore(\'hs_perf\');closeModal();toast(\'기록을 지웠어요\')">기록 지우기</button>');
@@ -1732,11 +1806,11 @@ function loadSpec(view, p) {
   }
   return null;
 }
-function refreshQuiet(view, spec) {
+function refreshQuiet(view, spec, fresh) {
   if (OUT.q.length) return;   // 아직 보내지 않은 저장이 있으면 지금 화면(내가 바꾼 것)을 그대로 둠
   var pl = {}; for (var k in spec.payload) pl[k] = spec.payload[k];
-  pl._v = CACHEV[spec.key] || '';
-  call(spec.action, pl, true).then(function (r) {
+  pl._v = CACHEV[spec.key] || ''; if (fresh) pl._fresh = 1;
+  call(spec.action, pl, true, fresh ? null : function () { if (S.view === view) refreshQuiet(view, spec, 1); }).then(function (r) {
     if (OUT.q.length || r.same) return;   // 바뀐 게 없음
     var d = r.data; CACHEV[spec.key] = r.ver;
     var changed = JSON.stringify(d) !== JSON.stringify(CACHE[spec.key]);
@@ -3353,15 +3427,15 @@ function applyAtt(rows) {
 }
 function loadAttendance() {
   var date = S.att.date;
-  call('getAttendance', { date: date }).then(function (rows) {
+  call('getAttendance', { date: date }, false, function () { refreshAtt(date, 1); }).then(function (rows) {
     ATT[date] = rows;
     if (S.att && S.att.date === date) { applyAtt(rows); render(); }
   });
 }
 /** 다른 선생님이 그사이 저장했을 수 있으니 조용히 확인 (내가 고치는 중이면 건드리지 않음) */
-function refreshAtt(date) {
+function refreshAtt(date, fresh) {
   if (OUT.q.length) return;
-  call('getAttendance', { date: date }, true).then(function (rows) {
+  call('getAttendance', fresh ? { date: date, _fresh: 1 } : { date: date }, true, fresh ? null : function () { refreshAtt(date, 1); }).then(function (rows) {
     if (OUT.q.length) return;
     var changed = JSON.stringify(rows) !== JSON.stringify(ATT[date]);
     ATT[date] = rows;
@@ -4988,7 +5062,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261223172932';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261223175003';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5188,7 +5262,13 @@ function autoLogin() {
   }
   // 보관 자료가 있으면 boot + prefetch 를 요청 한 번(start)으로. 가진 버전(_v)과 같으면 서버는 '같음'만 보냄
   var useStart = !!(snap && snap.v && Object.keys(snap.cache || {}).length), sun0 = useStart ? yearSunday() : '';
-  (useStart ? call('start', { dev: devName(), date: sun0, _v: snap.v }, 'silent')
+  var again = function () {   // 빠른 길이 조금 지난 답을 줬으면 뒤에서 한 번 더 확인
+    call('start', { dev: devName(), date: sun0, _v: S._ver, _fresh: 1 }, 'silent').then(function (r) {
+      if (r.same || !r.data.pre || !S.boot || S.user !== saved.name || r.data.boot.year !== S.boot.year || OUT.q.length || S.dirty) return;
+      S.boot = r.data.boot; applyPre(r.data.pre, sun0, r.ver, true);
+    }).catch(function () {});
+  };
+  (useStart ? call('start', { dev: devName(), date: sun0, _v: snap.v }, 'silent', again)
     : call('boot', { dev: devName() }, 'silent').then(function (b) { return { boot: b }; })).then(function (r) {
     if (S._token) saveLogin(saved.name);   // 예전처럼 번호로 기억하던 기기 → 열쇠로 바꿔 보관
     S._snapOpen = false;
@@ -5280,12 +5360,15 @@ function stuAuto() {
   S.auth = { stu: 1, name: v.name, id: v.id, token: v.token }; LOGIN.mode = 'stu';
   if (v.b) { S.stuBl = store('hs_sbl') || null; stuEnter(v.b); }
   else $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty load">여는 중…</div>';
-  call('stuBoot', {}, 'silent').then(function (b) {
+  var take = function (b) {
     var x = stuTake(b); v.b = b; stuStore(v); stuPut(x);
     if (!S.boot || !S.boot.student) { stuEnter(b); return; }
     S.stu = b; S.boot.teachers = b.teachers || []; S.boot.today = b.today;
     if (/^stu(Home|Check|Log|People)$/.test(S.view) && !S.params.busy) render();
-  }).catch(function (e) {
+  };
+  call('stuBoot', {}, 'silent', function () {
+    call('stuBoot', { _fresh: 1 }, 'silent').then(function (b) { if (S.auth && S.auth.token === v.token) take(b); }).catch(function (e) { if (e && e.auth) stuGone(e.error); });
+  }).then(take).catch(function (e) {
     if (e && e.auth) { stuGone(e.error); return; }
     if (!v.b) $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty">인터넷 연결을 확인해 주세요</div><button class="btn" onclick="autoLogin()">다시 시도</button>';
   });
@@ -6219,6 +6302,7 @@ function start() {
   if ('serviceWorker' in navigator && window.APP_API && !IS_GAS && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(function (r) { SWREG = r; }).catch(function () {});
   }
+  if (store('hs_edge_bump')) setTimeout(edgeBump, 1500);   // 지난번에 못 알린 저장
   autoLogin();   // 기기에 열쇠가 있으면 바로 들어옴 (연도는 서버의 기본 연도)
   setTimeout(function () { checkVersion(true); }, 4000);
   window.addEventListener('beforeunload', function (e) { if (S.dirty || OUT.q.length) { e.preventDefault(); e.returnValue = ''; } });

@@ -3830,6 +3830,27 @@ function ptabs(key, items, cur) {
 function mJump(i) { var g = $('mg' + i); if (!g) return; var hd = document.querySelector('.hd'); window.scrollTo({ top: g.getBoundingClientRect().top + window.scrollY - (hd ? hd.offsetHeight : 0) - 8, behavior: 'smooth' }); }
 
 /* ---------- 출석부 전체표 (PC에서 넓게) ---------- */
+/** 저장했지만 아직 서버로 보내는 중인 출석을 출석부 자료에 얹음 (저장하자마자 열어도 빠지지 않게) */
+function sheetPending(rows, ops, from, to) {
+  var L = rows.slice(), at = {}; L.forEach(function (r, i) { at[r[1] + '|' + r[0]] = i; });
+  ops.forEach(function (o) {
+    if (o.action !== 'saveAttendance' || o.p.date < from || o.p.date > to) return;
+    o.p.records.forEach(function (r) {
+      var k = r.학생ID + '|' + o.p.date, v = [o.p.date, r.학생ID, r.상태, r.사유 || ''];
+      if (at[k] === undefined) { at[k] = L.length; L.push(v); } else L[at[k]] = v;
+    });
+  });
+  return L;
+}
+/** 다른 선생님이 그사이 추가한 날도 출석부에 보이게 조용히 새로 받음 */
+function sheetDays(P) {
+  call('getTab', { tab: '특별출석' }, 'silent').then(function (L) {
+    if (!S.boot || S.params !== P || !Array.isArray(L)) return;
+    var ch = JSON.stringify(L) !== JSON.stringify(S.boot.attDays || []);
+    S.boot.attDays = L.slice();
+    if (ch) { saveSnapSoon(); if (P._data) render(); }
+  }).catch(function () {});
+}
 VIEWS.sheet = function (p) {
   var per = p.per || '4주', cls = p.cls || '전체', y = +todayStr().slice(0, 4);
   var head = topbar('출석부 전체표') +
@@ -3838,20 +3859,23 @@ VIEWS.sheet = function (p) {
     }).join('') + '<span style="width:.6rem"></span>' + ['전체'].concat(classNames()).map(function (c) {
       return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? '전체 반' : c + '반') + '</button>';
     }).join('') + '</div>';
+  var from = per === '4주' ? addDays(lastSunday(), -21) : per === '12주' ? addDays(lastSunday(), -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01';
   if (!S.params._data) {
-    var from = per === '4주' ? addDays(lastSunday(), -21) : per === '12주' ? addDays(lastSunday(), -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01';
-    var to = per === '작년' ? (y - 1) + '-12-31' : todayStr();
-    call('getAttendanceRange', { from: from, to: to }).then(function (d) { S.params._data = d; render(); });
+    var to = per === '작년' ? (y - 1) + '-12-31' : todayStr(), P = S.params, pend = OUT.q.slice();
+    call('getAttendanceRange', { from: from, to: to }).then(function (d) { P._data = sheetPending(d, pend.concat(OUT.q), from, to); if (S.params === P) render(); });
+    sheetDays(P);
     return head + '<div class="empty load">불러오는 중…</div>';
   }
   var recs = S.params._data, dates = {}, map = {}, has = {};
   recs.forEach(function (r) { dates[r[0]] = 1; map[r[1] + '|' + r[0]] = r; has[r[1]] = 1; });
   var dl0 = Object.keys(dates).sort();
-  if (!dl0.length) return head + '<div class="empty">이 기간에는 출석 기록이 없어요</div>';
+  // [다른 날 출석]으로 추가한 날은 아직 출석을 안 넣었어도 (다가올 날도) 칸을 만듦
+  attDays().forEach(function (x) { if (x.날짜 >= from && (per !== '작년' || x.날짜.slice(0, 4) === String(y - 1)) && (per !== '올해' || x.날짜.slice(0, 4) === String(y))) dates[x.날짜] = 1; });
+  if (!Object.keys(dates).length) return head + '<div class="empty">이 기간에는 출석 기록이 없어요</div>';
   // 기록이 하나도 없는 주일도 칸을 만들어 둠 (첫 기록 주일 ~ 지난 주일) → 통째로 빠진 주도 보이게
-  var lastS = per === '작년' ? lastSundayOf(y - 1) : lastSunday(), sd = parseD(dl0[0]);
+  var lastS = per === '작년' ? lastSundayOf(y - 1) : lastSunday(), sd = parseD(dl0[0] || todayStr());
   sd.setDate(sd.getDate() + (7 - sd.getDay()) % 7);
-  for (var dd = ymd(sd); dd <= lastS && dd < todayStr(); dd = addDays(dd, 7)) dates[dd] = 1;
+  for (var dd = ymd(sd); dl0.length && dd <= lastS && dd < todayStr(); dd = addDays(dd, 7)) dates[dd] = 1;
   var dl = Object.keys(dates).sort();
   var order = classNames();
   var list = students().filter(function (s) { return (cls === '전체' || s.반 === cls) && (s.상태 === '재적' || has[s.ID]); })
@@ -3887,7 +3911,7 @@ VIEWS.sheet = function (p) {
       ((nb[s.ID] || []).length ? '<button class="nbtn" title="최근 면담" onclick="event.stopPropagation();noteModal(\'' + s.ID + '\')">' + ic('chat') + '</button>' : '') + '</td>' + cells +
       '<td><b>' + cnt + '</b></td><td>' + (days ? Math.round(cnt / days * 100) + '%' : '-') + '</td></tr>';
   });
-  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { var sp = attDayOf(d); return '<th' + (missD[d] ? ' class="ms" title="출석을 안 넣은 반이 있어요"' : sp ? ' class="xdc" title="' + esc(sp.이름) + ' (출석률에는 안 넣음)"' : '') + '>' + shortD(d) + (missD[d] ? ' ⚠' : sp ? '<small>' + esc(sp.이름.slice(0, 4)) + '</small>' : '') + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
+  var thead = '<tr><th class="c1">반</th><th class="c2">이름</th>' + dl.map(function (d) { var sp = attDayOf(d); return '<th' + (missD[d] ? ' class="ms" title="출석을 안 넣은 반이 있어요"' : sp ? ' class="xdc" title="' + esc(sp.이름) + ' (출석률에는 안 넣음)"' : '') + '>' + shortD(d) + (missD[d] ? ' ⚠' : sp ? '<small>' + esc(String(sp.이름 || '').slice(0, 4)) + (isFutureDay(d) ? ' 예정' : '') + '</small>' : '') + '</th>'; }).join('') + '<th>출석</th><th>출석률</th></tr>';
   var tfoot = '<tr><td class="c1"></td><td class="c2">출석 합계</td>' + tot.map(function (n) { return '<td>' + n + '</td>'; }).join('') + '<td colspan="2">' + list.length + '명</td></tr>';
   return head + '<p class="muted" style="margin:0">O = 출석 · 빨간 칸 = 결석 (· 은 결석 이유 있음, 마우스를 올리면 보여요) · <span class="lg-ms"></span> ? = 그 반이 그날 출석을 안 넣음 · 보라 칸 = 다른 날 출석(출석률에는 안 넣음) · 이름을 누르면 학생 정보 · 말풍선을 누르면 최근 면담</p>' +
     (missL.length ? '<div class="missbox">⚠ <b>출석을 안 넣은 주일 ' + missL.length + '번</b> (반 전체가 비어 있어요 · 출석률에서는 빼고 셈)<br>' + missL.join('<br>') + '</div>' : '') +
@@ -4964,7 +4988,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261221195412';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261223172932';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

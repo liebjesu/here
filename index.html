@@ -1578,12 +1578,12 @@ function sendDirect(text) {
     .then(function (r) { return r.text(); }).then(parseRes);
 }
 function send(action, p) {
-  var q = {}; for (var k in p) if (k !== '_rc' && k !== '_fresh') q[k] = p[k];
+  var q = {}; for (var k in p) if (!/^_(rc|fresh|st|min)$/.test(k)) q[k] = p[k];
   var plain = JSON.stringify({ auth: S.auth, action: action, p: q });
   if (EDGE_READ.test(action) && !EDGE.hold && !EDGE.t && store('hs_edge_bump')) edgeBump();   // 못 알린 저장이 남아 있으면 먼저 다시 알림
   if (!edgeOn(action)) {
     var d = sendDirect(plain);
-    if (!EDGE_KEEP.test(action)) d.then(edgeBump, edgeBump);   // 답을 못 받았어도 저장은 됐을 수 있으니 알림
+    if (!EDGE_KEEP.test(action)) { var ks = edgeKeys(action, q), b = function () { edgeBump(ks); }; d.then(b, b); }   // 답을 못 받았어도 저장은 됐을 수 있으니 알림
     return d;
   }
   return new Promise(function (ok, no) {
@@ -1599,6 +1599,7 @@ function send(action, p) {
     };
     slow = setTimeout(goDirect, EDGE_SLOW_MS);   // 답이 늦으면 원래 길에도 물어 먼저 온 답을 씀 (읽기라서 두 번 물어도 괜찮음)
     var head = false;
+    if (p._st) p._min = edgeMin(action, p);
     edgePost('/', JSON.stringify({ auth: S.auth, action: action, p: p }), EDGE_HEAD_MS)
       .then(function (r) { head = true; return r.text(); }).then(parseRes)
       .then(function (x) {
@@ -1609,15 +1610,31 @@ function send(action, p) {
   });
 }
 /** 저장했다고 빠른 길에 알림. 알릴 때까지 이 기기는 원래 길만 쓰고, 안 되면 계속 다시 알림 (앱을 다시 열어도) */
-function edgeBump() {
+function edgeBump(keys) {
   if (!edgeReady()) return;
-  EDGE.hold++; store('hs_edge_bump', Date.now()); clearTimeout(EDGE.t); EDGE.t = null;
-  var mark = store('hs_edge_bump');
+  var old = store('hs_edge_bump'), ks = ((old && old.k) || []).concat(keys || []), mark = Date.now() + Math.random();
+  EDGE.hold++; store('hs_edge_bump', { t: mark, k: ks }); clearTimeout(EDGE.t); EDGE.t = null;
   edgePost('/bump', JSON.stringify({ auth: S.auth }), 5000).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) throw new Error('bump');
-    EDGE.hold--; if (store('hs_edge_bump') === mark) unstore('hs_edge_bump');
+    var m = store('hs_edge_min') || {}; if (typeof m !== 'object' || Object.keys(m).length > 60) m = { '*': j.ep };
+    ks.forEach(function (k) { m[k] = j.ep; }); store('hs_edge_min', m);
+    var cur = store('hs_edge_bump'); if (cur && cur.t === mark) unstore('hs_edge_bump');
+    EDGE.hold--;
+    if (ks.indexOf('getAttendanceRange') >= 0 || ks.indexOf('*') >= 0) { clearTimeout(EDGE.pt); EDGE.pt = setTimeout(function () { edgePrep(true); }, 15000); }   // 출석부를 새 기록으로 다시 준비
   }).catch(function () { EDGE.hold--; clearTimeout(EDGE.t); EDGE.t = setTimeout(function () { EDGE.t = null; edgeBump(); }, 20000); });
 }
+/** 이 저장이 바꾸는 읽기들. 이 답들은 내 저장보다 오래된 것을 받지 않음 (모르는 저장은 '*' = 모두).
+ *  학생 정보의 출석 기록은 직전 답 → 1~2초 뒤 새 답으로 맞춰지므로 넣지 않음 */
+function edgeKeys(action, p) {
+  if (action === 'batch') { var o = {}; (p.ops || []).forEach(function (x) { edgeKeys(x.action, x.p || {}).forEach(function (k) { o[k] = 1; }); }); return Object.keys(o); }
+  if (action === 'saveAttendance') return ['getAttendance:' + p.date, 'getAttendanceRange', 'getStats', 'getReport', 'start', 'prefetch'];
+  if (action === 'saveTeacherAtt') return ['getTab', 'getReport', 'start', 'prefetch'];
+  if (action === 'saveNote') return ['getNotes', 'getStudent', 'start', 'prefetch'];
+  if (/^(save|delete)Notice$/.test(action)) return ['getNotices', 'getTab', 'start', 'prefetch'];
+  if (/^(save|delete)Ministry$/.test(action)) return ['getMinistry', 'start', 'prefetch'];
+  return ['*'];
+}
+function edgeMin(action, p) { var m = store('hs_edge_min') || {}; return Math.max(m['*'] || 0, m[action] || 0, m[action + ':' + p.date] || 0); }
 function edgeState() {
   if (!window.EDGE_API) return '아직 연결하지 않음';
   if (store('hs_edge_off')) return '이 기기에서 끔 (원래 길로 받는 중)';
@@ -1636,7 +1653,7 @@ function call(action, payload, quiet, onChk) {
   return new Promise(function (resolve, reject) {
     var done = function (res) {
       loading(false);
-      perfLog(action, Date.now() - t0, res && res.edge === 'hit' ? null : res && res.ms, kb, res && res.same, res && res.edge);
+      perfLog(action, Date.now() - t0, res && /^(hit|old)$/.test(res.edge) ? null : res && res.ms, kb, res && res.same, res && res.edge);
       if (!res || !res.ok) {
         // 들어와 있는데 인증이 풀렸으면 (예: 관리자가 연락처를 바꿈) 로그인 화면으로
         if (res && res.auth && S.user) { toast(res.error || '다시 로그인해 주세요'); logout(true, true); reject(res); return; }
@@ -1658,6 +1675,39 @@ function call(action, payload, quiet, onChk) {
   });
 }
 
+/** 읽기 사본: 직전 답이 있으면 바로 use(자료)로 그리고, 뒤에서 새 답을 받아 달라졌으면 한 번 더 use.
+ *  그사이 다른 화면으로 갔거나 창을 열었거나 입력 중이면 바꾸지 않음 */
+function callLive(action, payload, use) {
+  var P = S.params, first = '', pl = {}; for (var k in payload || {}) pl[k] = payload[k];
+  var again = function () {
+    var f = {}; for (var k in payload || {}) f[k] = payload[k]; f._fresh = 1;
+    call(action, f, 'silent').then(function (d) {
+      var a = document.activeElement;
+      if (S.params !== P || OUT.q.length || S.dirty || $('modal').innerHTML || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || JSON.stringify(d) === first) return;
+      use(d);
+    }).catch(function () {});
+  };
+  pl._st = 1;
+  call(action, pl, false, again).then(function (d) { first = JSON.stringify(d); use(d); }).catch(function () {});
+}
+/** 자주 여는 화면의 답을 하루 한 번 조용히 준비해 둠 (이 선생님 열쇠로 · 이미 있으면 구글에 묻지 않음) */
+function edgePrep(sheetOnly) {
+  if (EDGE.prep || !S.user || !S.boot || S.boot.student || isPastYear() || (!sheetOnly && store('hs_edge_prep') === todayStr() + S.user) || !edgeOn('getStudent')) return;
+  var L = [], hc = homeClass(), sun = yearSunday();
+  if (!sheetOnly) [1, 2, 3].forEach(function (n) { L.push(['getAttendance', { date: addDays(sun, -7 * n) }]); });
+  ['4주', '12주'].forEach(function (x) { L.push(['getAttendanceRange', sheetRange(x)]); });
+  if (!sheetOnly) students().filter(function (s) { return hc && s.반 === hc && s.상태 === '재적'; }).slice(0, 15).forEach(function (s) { L.push(['getStudent', { id: s.ID }]); });
+  EDGE.prep = true;
+  var next = function () {
+    if (!L.length) { EDGE.prep = false; if (S.user && !sheetOnly) store('hs_edge_prep', todayStr() + S.user); return; }
+    if (!S.user || document.visibilityState === 'hidden' || OUT.q.length || !edgeOn('getStudent')) { EDGE.prep = false; return; }   // 다음에 이어서 (있는 것은 금방 지나감)
+    var x = L.shift(), p = { _pre: 1, _min: edgeMin(x[0], x[1]) }; for (var k in x[1]) p[k] = x[1][k];
+    edgePost('/', JSON.stringify({ auth: S.auth, action: x[0], p: p }), EDGE_HEAD_MS).then(function (r) { return r.text(); }).then(parseRes)
+      .then(function (r) { if (r.res.edgeFail || r.res.auth) throw new Error('prep'); setTimeout(next, 300); }).catch(function () { EDGE.prep = false; });
+  };
+  next();
+}
+
 /* ---------- 속도 기록: 요청마다 걸린 시간 (설정 → 속도 기록) ----------
    [때, 요청, 전체ms, 서버ms, 크기KB, 같음] · 이 기기에 최근 80번만 */
 var PERF = null;
@@ -1676,9 +1726,9 @@ function perfView() {
   }).join('');
   var rec = L.slice(0, 30).map(function (r) {
     var d = new Date(r[0]);
-    return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</td><td>' + esc(r[1]) + (r[5] ? ' <small class="muted">같음</small>' : '') + (r[6] === 'hit' ? ' <small class="g">⚡</small>' : '') + '</td><td><b>' + sec(r[2]) + '</b></td><td>' + (r[3] >= 0 ? sec(r[3]) : '-') + '</td><td>' + (r[4] ? r[4] + 'KB' : '') + '</td></tr>';
+    return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</td><td>' + esc(r[1]) + (r[5] ? ' <small class="muted">같음</small>' : '') + (r[6] === 'hit' || r[6] === 'old' ? ' <small class="g">⚡' + (r[6] === 'old' ? '직전 답' : '') + '</small>' : '') + '</td><td><b>' + sec(r[2]) + '</b></td><td>' + (r[3] >= 0 ? sec(r[3]) : '-') + '</td><td>' + (r[4] ? r[4] + 'KB' : '') + '</td></tr>';
   }).join('');
-  modal('<h2>속도 기록</h2><p class="muted" style="font-size:.82rem;margin-top:0">전체: 누르고 답을 받기까지 · 서버: 구글 안에서 계산한 시간. 둘의 차이는 Apps Script를 부르고 오가는 시간이에요. \'같음\'은 바뀐 게 없어서 다시 받지 않은 요청, ⚡는 빠른 길이 기억해 둔 답이에요.</p>' +
+  modal('<h2>속도 기록</h2><p class="muted" style="font-size:.82rem;margin-top:0">전체: 누르고 답을 받기까지 · 서버: 구글 안에서 계산한 시간. 둘의 차이는 Apps Script를 부르고 오가는 시간이에요. \'같음\'은 바뀐 게 없어서 다시 받지 않은 요청, ⚡는 빠른 길이 기억해 둔 답이에요. \'직전 답\'은 먼저 보여 드리고 뒤에서 새 자료로 바꿔요.</p>' +
     '<div class="card" style="margin:.4rem 0"><b>빠른 길</b> · ' + edgeState() + (window.EDGE_API ? '<br><button class="btn light small" style="margin-top:.4rem" onclick="edgeToggle()">이 기기에서 ' + (store('hs_edge_off') ? '켜기' : '끄기') + '</button>' : '') + '</div>' +
     '<h4>요청별 평균 (이 기기)</h4><table class="ptbl"><tr><th>요청</th><th>번</th><th>전체</th><th>서버</th></tr>' + sum + '</table>' +
     '<h4>최근 30번</h4><table class="ptbl"><tr><th>때</th><th>요청</th><th>전체</th><th>서버</th><th>크기</th></tr>' + rec + '</table>' +
@@ -3100,7 +3150,7 @@ function loadingView(title) { return topbar(title) + '<div class="empty load">�
 
 /* ---------- 교사 주소록 ---------- */
 VIEWS.directory = function (p) {
-  if (!S.params._data) { call('getDirectory').then(function (d) { S.params._data = d; render(); }); return loadingView('교사 주소록'); }
+  if (!S.params._data) { callLive('getDirectory', {}, function (d) { S.params._data = d; render(); }); return loadingView('교사 주소록'); }
   var q = (p.q || '').trim(), mm = todayStr().slice(5, 7);
   var all = S.params._data;
   var ym = todayStr().slice(0, 7);
@@ -3138,7 +3188,7 @@ function dAct(t) {
 }
 /* ---------- 조직표 ---------- */
 VIEWS.org = function () {
-  if (!S.params._data) { call('getTab', { tab: '조직' }).then(function (d) { S.params._data = d; render(); }); return loadingView('조직표'); }
+  if (!S.params._data) { callLive('getTab', { tab: '조직' }, function (d) { S.params._data = d; render(); }); return loadingView('조직표'); }
   var rows = S.params._data.slice().sort(byOrder), ed = canEdit('조직');
   var groups = [], gmap = {};
   rows.forEach(function (r) { var g = r.구분 || '기타'; if (!gmap[g]) { gmap[g] = []; groups.push(g); } gmap[g].push(r); });
@@ -3208,7 +3258,7 @@ function orgForm(id) {
 
 /* ---------- 기도 · 봉헌 ---------- */
 VIEWS.prayer = function () {
-  if (!S.params._data) { call('getTab', { tab: '기도봉헌' }).then(function (d) { S.params._data = d; render(); }); return loadingView('대표기도 · 봉헌'); }
+  if (!S.params._data) { callLive('getTab', { tab: '기도봉헌' }, function (d) { S.params._data = d; render(); }); return loadingView('대표기도 · 봉헌'); }
   var rows = S.params._data.slice().sort(function (a, b) { return a.날짜 < b.날짜 ? -1 : 1; }), ns = nextSunday(), ed = isAdmin(), mc = homeClass();
   var cur = rows.filter(function (r) { return r.날짜 >= ns; })[0];
   var hero = cur ? '<div class="hero" style="margin-top:.7rem"><div class="eyebrow">' + (cur.날짜 === ns ? '이번 주일' : '다음 순서') + ' · ' + esc(fmtD(cur.날짜)) + '</div>' +
@@ -3268,7 +3318,7 @@ function fillSundays() {
 /* ---------- 찬양팀 ---------- */
 var WT = ['찬양팀', '찬양인도', '찬양콘티'];
 VIEWS.worship = function (p) {
-  if (!S.params._data) { call('getTab', { tabs: WT }).then(function (d) { S.params._data = d; render(); }); return loadingView('찬양팀'); }
+  if (!S.params._data) { callLive('getTab', { tabs: WT }, function (d) { S.params._data = d; render(); }); return loadingView('찬양팀'); }
   var d = S.params._data, t = p.t || '콘티', ed = canEdit('찬양콘티');
   var chips = lcStrip(nextSunday()) + ptabs('t', ['콘티', '인도 순서', '팀원'].map(function (x) { return [x, x]; }), t);
   var body = '';
@@ -3334,7 +3384,7 @@ function memberForm(id) {
 
 /* ---------- 임역원 ---------- */
 VIEWS.officers = function (p) {
-  if (!S.params._data) { call('getTab', { tabs: ['임역원', '임역원회의'] }).then(function (d) { S.params._data = d; render(); }); return loadingView('임역원'); }
+  if (!S.params._data) { callLive('getTab', { tabs: ['임역원', '임역원회의'] }, function (d) { S.params._data = d; render(); }); return loadingView('임역원'); }
   var d = S.params._data, edO = canEdit('임역원'), edM = canEdit('임역원회의');
   var offs = d['임역원'].slice().sort(byOrder);
   var stuOf = function (n) { return students().filter(function (s) { return s.이름 === n; })[0] || {}; };
@@ -3421,26 +3471,45 @@ VIEWS.attend = function () {
     '<button class="btn ' + (S.dirty ? 'ok' : 'light') + '" onclick="saveAtt()"' + (fu ? ' disabled' : '') + '>' + (fu ? (xd ? '그날 체크' : '주일에 체크') : S.dirty ? '저장하기' : '저장됨') + '</button></div></div>';
 };
 function applyAtt(rows) {
-  S.att.marks = {}; S.att.reasons = {}; S.att.touched = {};
+  S.att.marks = {}; S.att.reasons = {}; S.att.touched = {}; S.att.mine = {};
   rows.forEach(function (r) { S.att.marks[r.학생ID] = r.상태; if (r.사유) S.att.reasons[r.학생ID] = r.사유; });
   S.att.loaded = true; S.dirty = false;
 }
 function loadAttendance() {
   var date = S.att.date;
-  call('getAttendance', { date: date }, false, function () { refreshAtt(date, 1); }).then(function (rows) {
+  call('getAttendance', { date: date, _st: 1 }, false, function () { refreshAtt(date, 1); }).then(function (rows) {
     ATT[date] = rows;
     if (S.att && S.att.date === date) { applyAtt(rows); render(); }
   });
 }
 /** 다른 선생님이 그사이 저장했을 수 있으니 조용히 확인 (내가 고치는 중이면 건드리지 않음) */
 function refreshAtt(date, fresh) {
-  if (OUT.q.length) return;
+  var a = S.att, end = function () {   // 확인 끝 → 기다리던 저장이 있으면 이제 저장
+    if (!a || a !== S.att || a.date !== date || !a.chk) return;
+    a.chk = 0; if (a.wait) { a.wait = 0; if (S.dirty) saveAtt(); }
+  };
+  if (OUT.q.length) { end(); return; }
+  if (a && a.date === date) { a.chk = 1; setTimeout(end, 8000); }   // 인터넷이 약해도 8초 뒤에는 저장
   call('getAttendance', fresh ? { date: date, _fresh: 1 } : { date: date }, true, fresh ? null : function () { refreshAtt(date, 1); }).then(function (rows) {
-    if (OUT.q.length) return;
+    if (OUT.q.length) { end(); return; }
     var changed = JSON.stringify(rows) !== JSON.stringify(ATT[date]);
     ATT[date] = rows;
-    if (changed && S.view === 'attend' && S.att && S.att.date === date && !S.dirty) { applyAtt(rows); render(); }
-  }).catch(function () {});
+    if (changed && S.att && S.att === a && a.date === date && a.loaded) {
+      if (S.dirty) mergeAtt(rows); else applyAtt(rows);
+      if (S.view === 'attend' && !$('modal').innerHTML) render();
+    }
+    end();
+  }).catch(end);
+}
+/** 고치는 중에 최신 기록이 오면: 내가 누른 학생만 내 것, 나머지는 최신 기록 */
+function mergeAtt(rows) {
+  var a = S.att, m = {}, w = {};
+  rows.forEach(function (r) { m[r.학생ID] = r.상태; if (r.사유) w[r.학생ID] = r.사유; });
+  Object.keys(a.mine || {}).forEach(function (id) {
+    if (a.marks[id]) m[id] = a.marks[id]; else delete m[id];
+    if (a.reasons[id]) w[id] = a.reasons[id]; else delete w[id];
+  });
+  a.marks = m; a.reasons = w;
 }
 function attClass(c) { S.att.cls = c; render(); window.scrollTo(0, 0); }
 function attDate(n) { attStep(n > 0 ? 1 : -1); }
@@ -3512,12 +3581,12 @@ function xdDel(id) {
     if (S.att && S.att.date === x.날짜) { S.dirty = false; attGo(attStartDate()); } else xdSheet();
   }).catch(function () {});
 }
-function touch(id) { var s = stuById(id); if (s) S.att.touched[s.반] = 1; S.dirty = true; }
+function touch(id) { var s = stuById(id); if (s) S.att.touched[s.반] = 1; (S.att.mine = S.att.mine || {})[id] = 1; S.dirty = true; }
 function attFutureBlock() { if (S.att && isFutureDay(S.att.date)) { toast('아직 오지 않은 ' + (attDayOf(S.att.date) ? '날' : '주일') + '이에요. 그날 체크해 주세요'); return true; } return false; }
 function mark(id) { if (attFutureBlock()) return; S.att.marks[id] = S.att.marks[id] === '출석' ? '결석' : '출석'; touch(id); render(); }
 function allPresent() {
   if (attFutureBlock()) return;
-  students().forEach(function (s) { if (s.반 === S.att.cls && s.상태 === '재적') S.att.marks[s.ID] = '출석'; });
+  students().forEach(function (s) { if (s.반 === S.att.cls && s.상태 === '재적') { S.att.marks[s.ID] = '출석'; (S.att.mine = S.att.mine || {})[s.ID] = 1; } });
   S.att.touched[S.att.cls] = 1; S.dirty = true; render();
 }
 function reasonSheet(id) {
@@ -3540,6 +3609,7 @@ function saveAtt() {
   var a = S.att;
   if (attFutureBlock()) return;
   if (!Object.keys(a.touched).length) { toast('바뀐 내용이 없어요'); return; }
+  if (a.chk) { if (!a.wait) { a.wait = 1; toast('다른 선생님 기록을 확인하고 저장할게요'); } return; }
   // 손댄 반의 재적 학생은 모두 저장: 출석을 누르지 않은 학생은 결석
   var recs = students().filter(function (s) { return a.touched[s.반] && (s.상태 === '재적' || a.marks[s.ID]); }).map(function (s) {
     return { 학생ID: s.ID, 이름: s.이름, 반: s.반, 상태: a.marks[s.ID] === '출석' ? '출석' : '결석', 사유: a.reasons[s.ID] || '' };
@@ -3548,7 +3618,7 @@ function saveAtt() {
   recs.forEach(function (r) { a.marks[r.학생ID] = r.상태; });
   ATT[a.date] = Object.keys(a.marks).map(function (id) { var st = stuById(id) || {}; return { 날짜: a.date, 학생ID: id, 이름: st.이름, 반: st.반, 상태: a.marks[id], 사유: a.reasons[id] || '' }; });
   delete CACHE.stats;
-  a.touched = {}; S.dirty = false; render();
+  a.touched = {}; a.mine = {}; S.dirty = false; render();
   var nP = recs.filter(function (r) { return r.상태 === '출석'; }).length;
   toast(nP && nP === recs.length ? '모두 출석! 기쁜 주일이에요. 수고하셨어요' : nP ? '저장했어요. ' + nP + '명의 친구와 함께 예배했어요' : '저장했어요. 못 온 친구들도 기억해 주세요');
 }
@@ -3602,7 +3672,7 @@ function studentTable(list, nb) {
 
 VIEWS.student = function (p) {
   if (!S.params._data) {
-    call('getStudent', { id: p.id }).then(function (d) { S.params._data = d; render(); });
+    callLive('getStudent', { id: p.id }, function (d) { S.params._data = d; render(); });
     return topbar('학생 정보') + '<div class="empty load">불러오는 중…</div>';
   }
   var d = S.params._data, s = d.student;
@@ -3652,7 +3722,7 @@ function saveStudent(id) {
 
 /* ---------- 새신자 ---------- */
 VIEWS.newcomers = function (p) {
-  if (!S.params._data) { call('getNewcomers').then(function (d) { S.params._data = d; render(); }); return topbar('새신자') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getNewcomers', {}, function (d) { S.params._data = d; render(); }); return topbar('새신자') + '<div class="empty load">불러오는 중…</div>'; }
   var filt = p.f || '정착중';
   var all = S.params._data;
   var chips = ['정착중', '등반완료', '전체'].map(function (c) { return '<button class="chip ' + (c === filt ? 'on' : '') + '" onclick="S.params.f=\'' + c + '\';render()">' + c + '</button>'; }).join('');
@@ -3766,7 +3836,7 @@ function noteModal(id) {
     '<div class="row"><button class="btn light" onclick="closeModal();go(\'student\',{id:\'' + id + '\'})">학생 정보 · 전체 기록</button><button class="btn" onclick="closeModal();noteForm(\'' + id + '\')">면담 기록하기</button></div>');
 }
 VIEWS.notes = function (p) {
-  if (!S.params._data) { call('getNotes', { limit: 120 }).then(function (d) { S.params._data = d; CACHE.notes = d; render(); }); return topbar('면담 기록') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getNotes', { limit: 120 }, function (d) { S.params._data = d; CACHE.notes = d; render(); }); return topbar('면담 기록') + '<div class="empty load">불러오는 중…</div>'; }
   if (!CACHE.notes) CACHE.notes = S.params._data;
   // 반별로 나누고, 학생마다 가장 최근 면담 하나만 (지난 기록은 학생 정보에서)
   var cls = p.cls || homeClass() || '전체', nb = notesBy(), all = classNames();
@@ -3829,7 +3899,7 @@ function saveNote() {
 
 /* ---------- 통계 ---------- */
 VIEWS.stats = function (p) {
-  if (!S.params._data) { call('getStats', {}).then(function (d) { S.params._data = d; render(); }); return topbar('출석 통계') + '<div class="empty">계산하는 중…</div>'; }
+  if (!S.params._data) { callLive('getStats', {}, function (d) { S.params._data = d; render(); }); return topbar('출석 통계') + '<div class="empty">계산하는 중…</div>'; }
   var d = S.params._data, tab = p.t || '한눈에', all = p.per === '전체', f4 = p.per === '4';
   // 예전에 받아 둔 자료(전체 기간 숫자 없음)면 새로 받기
   if (d.r4Weeks === undefined && !S.params._re) { S.params._re = 1; call('getStats', {}, 'silent').then(function (nd) { CACHE.stats = nd; if (S.view === 'stats') { S.params._data = nd; render(); } }); }
@@ -3925,6 +3995,10 @@ function sheetDays(P) {
     if (ch) { saveSnapSoon(); if (P._data) render(); }
   }).catch(function () {});
 }
+function sheetRange(per) {
+  var y = +todayStr().slice(0, 4);
+  return { from: per === '4주' ? addDays(lastSunday(), -21) : per === '12주' ? addDays(lastSunday(), -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01', to: (per === '작년' ? y - 1 : y) + '-12-31' };
+}
 VIEWS.sheet = function (p) {
   var per = p.per || '4주', cls = p.cls || '전체', y = +todayStr().slice(0, 4);
   var head = topbar('출석부 전체표') +
@@ -3933,10 +4007,10 @@ VIEWS.sheet = function (p) {
     }).join('') + '<span style="width:.6rem"></span>' + ['전체'].concat(classNames()).map(function (c) {
       return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? '전체 반' : c + '반') + '</button>';
     }).join('') + '</div>';
-  var from = per === '4주' ? addDays(lastSunday(), -21) : per === '12주' ? addDays(lastSunday(), -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01';
+  var rg = sheetRange(per), from = rg.from;
   if (!S.params._data) {
-    var to = per === '작년' ? (y - 1) + '-12-31' : todayStr(), P = S.params, pend = OUT.q.slice();
-    call('getAttendanceRange', { from: from, to: to }).then(function (d) { P._data = sheetPending(d, pend.concat(OUT.q), from, to); if (S.params === P) render(); });
+    var to = rg.to, P = S.params, pend = OUT.q.slice();
+    callLive('getAttendanceRange', rg, function (d) { P._data = sheetPending(d, pend.concat(OUT.q), from, to); if (S.params === P) render(); });
     sheetDays(P);
     return head + '<div class="empty load">불러오는 중…</div>';
   }
@@ -4736,7 +4810,7 @@ VIEWS.about = function () { return topbar('앱 소개') + aboutPage(false); };
 
 /* ---------- 공지 ---------- */
 VIEWS.notices = function () {
-  if (!S.params._data) { call('getNotices').then(function (d) { S.params._data = d; render(); }); return topbar('공지사항') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getNotices', {}, function (d) { S.params._data = d; render(); }); return topbar('공지사항') + '<div class="empty load">불러오는 중…</div>'; }
   // 중요 공지는 맨 위에 고정, 그 안에서도 나머지도 최신 날짜부터 (같은 날이면 나중에 쓴 것 먼저)
   var rows = S.params._data.map(function (n, i) { return [n, i]; }).sort(function (a, b) {
     var x = a[0], y = b[0];
@@ -4933,7 +5007,7 @@ function rqToMinistry(id) {
 /* ---------- 사역 준비 ---------- */
 var MIN_ST = ['준비전', '준비중', '완료'];
 VIEWS.ministry = function (p) {
-  if (!S.params._data) { call('getMinistry').then(function (d) { S.params._data = d; render(); }); return topbar('일정 · 사역 준비') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getMinistry', {}, function (d) { S.params._data = d; render(); }); return topbar('일정 · 사역 준비') + '<div class="empty load">불러오는 중…</div>'; }
   var t = p.t || '달력', book = S.boot.ministryBookUrl;
   var tools = '<div class="row noprint" style="margin-top:.6rem"><button class="btn" onclick="ministryForm()">+ 일정 · 사역 추가</button>' +
     (book ? '<a class="btn light" href="' + esc(book) + '" target="_blank">사역준비 시트 열기</a>' : '') + '</div>';
@@ -5062,7 +5136,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261223181958';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261223185537';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5872,7 +5946,7 @@ function periodRange(k) {
 function periodName(k) { return (PERIODS.filter(function (p) { return p[0] === k; })[0] || PERIODS[0])[1]; }
 
 VIEWS.finance = function (p) {
-  if (!S.params._data) { call('getTab', { tabs: ['회계', '예산'] }).then(function (d) { S.params._data = d; render(); }); return loadingView('회계'); }
+  if (!S.params._data) { callLive('getTab', { tabs: ['회계', '예산'] }, function (d) { S.params._data = d; render(); }); return loadingView('회계'); }
   var d = S.params._data, t = p.t || '요약', ed = canFinEdit();
   var body = t === '요약' ? finSummary(d, ed) : t === '내역' ? finList(d, p, ed) : t === '예산' ? finBudget(d, ed) : finReport(d, p);
   return topbar(S.boot.year + '년 회계', ed ? '<button class="btn small" onclick="finForm(\'\')">+ 기록</button>' : '') + ptabs('t', ['요약', '내역', '예산', '보고서'].map(function (x) { return [x, x]; }), t) + body;
@@ -6178,7 +6252,7 @@ function myAttLine() {
   }).join('') + '</div>';
 }
 VIEWS.tatt = function (p) {
-  if (!S.params._data) { call('getTab', { tabs: ['교사모임', '교사출석'] }).then(function (d) { S.params._data = d; render(); }); return loadingView('교사 출석'); }
+  if (!S.params._data) { callLive('getTab', { tabs: ['교사모임', '교사출석'] }, function (d) { S.params._data = d; render(); }); return loadingView('교사 출석'); }
   var d = S.params._data, t = p.t || '출석 체크';
   var tabs = ['출석 체크', '통계'].concat(isAdmin() ? ['일정 관리'] : []);
   var body = t === '통계' ? tStats(d, p) : t === '일정 관리' ? tManage(d) : tCheck(d, p);
@@ -6302,7 +6376,8 @@ function start() {
   if ('serviceWorker' in navigator && window.APP_API && !IS_GAS && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(function (r) { SWREG = r; }).catch(function () {});
   }
-  if (store('hs_edge_bump')) setTimeout(edgeBump, 1500);   // 지난번에 못 알린 저장
+  setTimeout(function () { edgePrep(); }, 15000); setInterval(function () { edgePrep(); }, 60000);
+  if (store('hs_edge_bump')) setTimeout(function () { edgeBump(); }, 1500);   // 지난번에 못 알린 저장
   autoLogin();   // 기기에 열쇠가 있으면 바로 들어옴 (연도는 서버의 기본 연도)
   setTimeout(function () { checkVersion(true); }, 4000);
   window.addEventListener('beforeunload', function (e) { if (S.dirty || OUT.q.length) { e.preventDefault(); e.returnValue = ''; } });

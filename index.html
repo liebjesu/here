@@ -1662,6 +1662,7 @@ function call(action, payload, quiet, onChk) {
       if (res.role) { S.role = res.role; S.isSuper = !!res.isSuper; S.fin = !!res.fin; S.viewOnly = !!res.view; }
       if (res.token) S._token = res.token;   // 번호로 들어오면 서버가 주는 로그인 열쇠
       resolve(wantV ? { same: !!res.same, ver: res.ver || '', data: res.data } : res.data);
+      if (res.warn) setTimeout(function () { toast(res.warn, 7000); }, 300);   // 이 해에는 저장, 옆 해에는 못 함
       if (res.chk && onChk) setTimeout(onChk, 60);
     };
     var fail = function (e) { loading(false); if (quiet !== 'silent') toast('인터넷 연결을 확인해 주세요'); reject(e); };
@@ -2648,7 +2649,7 @@ function teacherForm(name) {
     ((t.역할들 || []).length ? '<div class="hint" style="margin-top:.35rem"><b>맡은 역할 ' + t.역할들.length + '개</b>: ' + t.역할들.map(esc).join(' · ') + '<br><small>담당반 · 조직표 · 찬양팀 · 찬양 인도 · 임역원에서 이름으로 모아요</small></div>' : '') +
     (t.점검 || []).map(function (w) { return '<div class="hint warn" style="margin-top:.35rem">' + esc(w.m) + '</div>'; }).join('') +
     '<div class="row"><div><label>담당반</label><select id="t_담당반">' + clsOpts + '</select></div><div style="flex:0 0 8rem"><label>자리</label><select id="t_자리"><option>담임</option><option' + (tPos(t) === '부담임' ? ' selected' : '') + '>부담임</option></select></div></div>' +
-    f('연락처', '010-0000-0000', 'tel') + '<p class="muted" style="margin:.3rem 0 0">뒷자리 4자리가 로그인 번호가 됩니다.</p>' + tyFields(t, can) +
+    f('연락처', '010-0000-0000', 'tel') + '<p class="muted" style="margin:.3rem 0 0">뒷자리 4자리가 로그인 번호가 됩니다.</p>' + (name ? shareHint('이름 · 직분 · 연락처는') : '') + tyFields(t, can) +
     '<label>앱 권한 ' + (can ? '<span class="muted">(필요한 것만 체크)</span>' : '<span class="muted">(권한 지정 선생님만 바꿀 수 있어요)</span>') + '</label><div class="perms">' + perms + '</div>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveTeacher(\'' + esc(name) + '\')">저장</button>' +
     (name && name !== S.user ? '<button class="btn danger" style="margin-top:.5rem" onclick="delTeacher(\'' + esc(name) + '\')">이 선생님 삭제</button>' : ''));
@@ -2826,8 +2827,55 @@ VIEWS.admYears = function () {
       '새 구글시트를 만들고 아래처럼 옮깁니다.\n· 고1 → 고2, 고2 → 고3 (재적·장결 학생)\n· 고3은 졸업으로 빠짐 · 새 고1(지금 중3)은 나중에 추가\n· 선생님은 모두 옮기고, 담임은 학생을 따라 한 학년 위 반으로 임시 배정 (고3 담임 → 고1)\n· 출석·면담·새신자·공지는 새로 시작 (' + ys[ys.length - 1].연도 + '년 자료는 그대로 남음)</div>' +
       '<button class="btn" style="margin-top:.8rem" onclick="createYear(\'' + next + '\')">' + next + '년 시트 만들기</button></div>'
     : '<p class="muted">새 연도 만들기는 권한 지정을 맡은 선생님만 할 수 있어요.</p>';
-  return topbar('연도 관리') + '<div class="cols" style="margin-top:.6rem">' + rows + '</div>' + create;
+  var fix = ys.length > 1 ? '<div class="card"><h3>두 해에 다르게 적힌 정보</h3><p class="muted" style="margin:.2rem 0 .6rem">이제 이름 · 연락처 · 생일 · 주소 · 학교 · 보호자 · 직분은 한 해에서 고치면 다른 해에도 함께 저장돼요. 반 · 담임 · 역할 · 권한 · 출석 · 회계는 해마다 따로예요.<br>이미 다르게 적혀 있던 것은 여기서 맞는 쪽을 골라 주세요.</p><button class="btn light" onclick="go(\'admYearDiff\')">다른 정보 보고 맞추기</button></div>' : '';
+  return topbar('연도 관리') + '<div class="cols" style="margin-top:.6rem">' + rows + '</div>' + fix + create;
 };
+/** 두 해 정보 맞추기: 다른 칸마다 맞는 쪽을 고르고, 다음 해 명단에 빠진 학생을 넣음 */
+var YD_L = { '생일(월-일)': '생일', '보호자연락처': '보호자 연락처' };
+function ydInit(d) {
+  (d.items || []).forEach(function (x) { x.pick = x.a && !x.b ? 'a' : x.b && !x.a ? 'b' : ''; });   // 한쪽이 비어 있으면 적힌 쪽
+  (d.miss || []).forEach(function (m) { m.on = !m.같은이름; });
+  return d;
+}
+VIEWS.admYearDiff = function () {
+  var d = S.params._data, T = '두 해 정보 맞추기';
+  if (!d) { call('getYearDiff').then(function (r) { S.params._data = ydInit(r); render(); }).catch(function () {}); return loadingView(T); }
+  if (d.none) return topbar(T) + '<div class="empty">비교할 해가 없어요</div>';
+  if (!d.items.length && !d.miss.length) return topbar(T) + '<div class="empty">' + d.a + '년과 ' + d.b + '년 정보가 모두 같아요</div>';
+  var by = {}, ord = [];
+  d.items.forEach(function (x, i) { var k = x.k + x.id; if (!by[k]) { by[k] = []; ord.push(k); } by[k].push(i); });
+  var opt = function (i, w) {
+    var x = d.items[i], v = x[w];
+    return '<button class="chip' + (x.pick === w ? ' on' : '') + '" aria-pressed="' + (x.pick === w) + '" style="white-space:normal;text-align:left;flex:1 1 8rem;border-radius:12px" onclick="ydPick(' + i + ',\'' + w + '\')"><small>' + d[w] + '년</small><br>' + (v ? esc(v) : '<i>비어 있음</i>') + '</button>';
+  };
+  var cards = ord.map(function (k) {
+    var x0 = d.items[by[k][0]];
+    return '<div class="card"><h3>' + esc(x0.이름) + ' <span class="muted">' + (x0.k === 't' ? '선생님' : x0.반 ? esc(x0.반) + '반' : '학생') + '</span></h3>' + by[k].map(function (i) {
+      return '<div class="muted" style="margin-top:.5rem">' + esc(YD_L[d.items[i].f] || d.items[i].f) + '</div><div style="display:flex;gap:.4rem;flex-wrap:wrap">' + opt(i, 'a') + opt(i, 'b') + '</div>';
+    }).join('') + '</div>';
+  }).join('');
+  var miss = d.miss.length ? '<h3 class="org-h">' + d.b + '년 명단에 없는 학생 ' + d.miss.length + '명</h3><p class="muted" style="margin:0 0 .4rem">체크한 학생을 한 학년 올려 ' + d.b + '년 명단에 넣어요</p>' + d.miss.map(function (m, i) {
+    return '<label class="list-item"><input type="checkbox" style="width:auto" ' + (m.on ? 'checked ' : '') + (m.같은이름 ? 'disabled ' : '') + 'onchange="S.params._data.miss[' + i + '].on=this.checked;render()"><span class="grow"><b>' + esc(m.이름) + '</b> <span class="muted">' + esc(m.반) + '반 → ' + (m.새반 ? esc(m.새반) + '반' : '반 미정') + (m.상태 !== '재적' ? ' · ' + esc(m.상태) : '') + '</span>' +
+      (m.같은이름 ? '<br><span class="muted">' + d.b + '년에 같은 이름이 있어요. 같은 사람인지 학생 명단에서 확인해 주세요</span>' : '') + '</span></label>';
+  }).join('') : '';
+  var n = d.items.filter(function (x) { return x.pick; }).length + d.miss.filter(function (m) { return m.on; }).length;
+  return topbar(T) + (d.items.length ? '<div class="hint">다른 칸 ' + d.items.length + '개예요. 맞는 쪽을 누르면 두 해가 같아져요. 고르지 않은 칸은 그대로 둬요.</div>' +
+    '<div class="row" style="margin-top:.6rem"><button class="btn light small" onclick="ydAll(\'a\')">모두 ' + d.a + '년으로</button><button class="btn light small" onclick="ydAll(\'b\')">모두 ' + d.b + '년으로</button><button class="btn light small" onclick="ydAll(\'\')">모두 취소</button></div><div class="cols">' + cards + '</div>' : '') +
+    miss + '<button class="btn" style="margin-top:1rem" ' + (n ? '' : 'disabled ') + 'onclick="ydSave()">고른 ' + n + '개 맞추기</button>';
+};
+function ydPick(i, w) { var x = S.params._data.items[i]; x.pick = x.pick === w ? '' : w; render(); }
+/** 한꺼번에 고를 때 빈칸 쪽은 고르지 않음 (적힌 값이 지워지지 않게) */
+function ydAll(w) { S.params._data.items.forEach(function (x) { x.pick = !w ? '' : x[w] ? w : w === 'a' ? 'b' : 'a'; }); render(); }
+function ydSave() {
+  if (!needSynced()) return;
+  var d = S.params._data, P = S.params, it = d.items.filter(function (x) { return x.pick; }), ad = d.miss.filter(function (m) { return m.on; });
+  var gone = it.filter(function (x) { return !x[x.pick]; }).length;
+  if (!confirm('정보 ' + it.length + '칸을 고른 값으로 맞추고' + (ad.length ? ', 학생 ' + ad.length + '명을 ' + d.b + '년 명단에 넣을까요?' : ' 저장할까요?') + (gone ? '\n(' + gone + '칸은 빈칸을 골라서, 다른 해에 적힌 값이 지워져요)' : ''))) return;
+  call('saveYearFix', { items: it.map(function (x) { return { k: x.k, id: x.id, f: x.f, pick: x.pick }; }), adds: ad.map(function (m) { return m.id; }) }).then(function (r) {
+    if (r.token) { S._token = r.token; saveLogin(S.user, !!store('hs_login')); }
+    CACHE = {}; P._data = ydInit(r); reloadBoot().then(render); toast(r.done + '개를 맞췄어요');
+  }).catch(function () {});
+}
 function createYear(y) {
   if (!confirm(y + '년 시트를 새로 만들까요?\n(1~2분 걸릴 수 있어요)')) return;
   call('createYear', { year: y }).then(function (r) {
@@ -3267,7 +3315,7 @@ VIEWS.prayer = function () {
   var months = {}, order = [];
   rows.forEach(function (r) { var m = r.날짜.slice(0, 7); if (!months[m]) { months[m] = []; order.push(m); } months[m].push(r); });
   var list = order.map(function (m) {
-    return '<h3 class="org-h">' + (+m.slice(5)) + '월</h3>' + months[m].map(function (r) {
+    return '<h3 class="org-h">' + (m.slice(0, 4) === viewYear() ? '' : m.slice(0, 4) + '년 ') + (+m.slice(5)) + '월</h3>' + months[m].map(function (r) {
       var past = r.날짜 < ns;
       return '<button class="list-item"' + (r === cur ? ' id="pcur"' : '') + ' style="' + (past ? 'opacity:.55' : '') + (r === cur ? ';border-color:var(--ci-sky);background:var(--p-sky)' : '') + '" ' + (canPrayer(r) ? 'onclick="prayerForm(\'' + r.ID + '\')"' : '') + '>' +
         '<span style="width:3.2rem;font-weight:900">' + shortD(r.날짜) + '</span><span class="grow"><b>' + (esc(r.기도자) || '<span class="muted">기도 미정</span>') + '</b>' + (r.학년반 ? ' <span class="badge">' + esc(r.학년반) + '</span>' : '') +
@@ -3333,7 +3381,9 @@ VIEWS.worship = function (p) {
     var mon = d['찬양인도'], ms = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
     var get = function (m) { return mon.filter(function (r) { return r.월 === m; })[0] || { 월: m }; };
     body = '<p class="muted" style="margin:0 0 .3rem">' + (ed ? '칸을 누르면 고칠 수 있어요' : '') + '</p><div class="tblwrap"><table class="tbl"><thead><tr><th class="c1">월</th><th>1주</th><th>2주</th><th>3주</th><th>4주</th><th>5주</th></tr></thead><tbody>' +
-      ms.map(function (m) { var r = get(m); return '<tr ' + (ed ? 'class="clk" onclick="leadForm(\'' + m + '\')"' : '') + '><td class="c1"><b>' + m + '</b></td>' + ['1주', '2주', '3주', '4주', '5주'].map(function (w) { return '<td>' + esc(r[w] || '') + '</td>'; }).join('') + '</tr>'; }).join('') +
+      mon.filter(function (r) { return /^\d{4}-12월$/.test(r.월); }).concat(ms, mon.filter(function (r) { return /^\d{4}-1월$/.test(r.월); })).map(function (m) {
+        if (m.월) return ['1주', '2주', '3주', '4주', '5주'].some(function (w) { return m[w]; }) ? '<tr style="opacity:.6"><td class="c1"><b>' + esc(m.월.replace('-', '년 ')) + '</b></td>' + ['1주', '2주', '3주', '4주', '5주'].map(function (w) { return '<td>' + esc(m[w] || '') + '</td>'; }).join('') + '</tr>' : '';
+        var r = get(m); return '<tr ' + (ed ? 'class="clk" onclick="leadForm(\'' + m + '\')"' : '') + '><td class="c1"><b>' + m + '</b></td>' + ['1주', '2주', '3주', '4주', '5주'].map(function (w) { return '<td>' + esc(r[w] || '') + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>';
   } else {
     var mem = d['찬양팀'], parts = {}, po = [];
@@ -3347,12 +3397,16 @@ VIEWS.worship = function (p) {
   }
   return topbar('찬양팀') + chips + body;
 };
+/** 그 주일 찬양 인도자: 보고 있는 해가 아니면 서버가 붙여 준 '2027-1월' 줄에서 찾음 (작년 1월을 잘못 쓰지 않게) */
+function leadOf(rows, date) {
+  if (!date) return '';
+  var k = (date.slice(0, 4) === viewYear() ? '' : date.slice(0, 4) + '-') + (+date.slice(5, 7)) + '월';
+  return ((rows || []).filter(function (x) { return x.월 === k; })[0] || {})[weekOf(date) + '주'] || '';
+}
 function weekOf(dateStr) { var d = parseD(dateStr); return Math.ceil(d.getDate() / 7); }
 /** 그 주일 찬양 인도자 (인도 순서 표에서) */
 function contiLead(date) {
-  var d = S.params._data || {}, m = (+String(date || '').slice(5, 7)) + '월';
-  var lr = (d['찬양인도'] || []).filter(function (x) { return x.월 === m; })[0] || {};
-  return date ? lr[weekOf(date) + '주'] || '' : '';
+  return leadOf((S.params._data || {})['찬양인도'], date);
 }
 function contiForm(id) {
   var d = S.params._data, r = id ? d['찬양콘티'].filter(function (x) { return x.ID === id; })[0] : null;
@@ -3682,12 +3736,16 @@ VIEWS.student = function (p) {
   var att = d.attendance.slice(0, 20).reverse();
   var dots = att.map(function (r) { return '<i class="' + (r.상태 === '출석' ? 'p' : 'a') + '" title="' + r.날짜 + '"></i>'; }).join('');
   var pc = d.attendance.filter(function (r) { return r.상태 === '출석'; }).length;
+  var past = (d.past || []).map(function (y) {
+    return '<p class="muted" style="margin:.7rem 0 .2rem"><b>' + esc(y.연도) + '년</b> ' + (y.반 ? esc(y.반) + '반 · ' : '') + (y.횟수 ? y.횟수 + '번 기록 중 출석 ' + y.출석 + '번' : '기록 없음') + '</p>' +
+      (y.횟수 ? '<div class="dots">' + y.최근.slice().reverse().map(function (r) { return '<i class="' + (r.상태 === '출석' ? 'p' : 'a') + '" title="' + r.날짜 + '"></i>'; }).join('') + '</div>' : '');
+  }).join('');
   var notes = d.notes.slice(0, 10).map(noteCard).join('') || '<p class="muted">아직 기록이 없어요</p>';
   var can = canEditStu(s.반);
   return topbar(s.이름) + '<div class="split"><div>' +
     '<div class="card" style="margin-top:.8rem">' + info + (s.특이사항 ? '<div class="hint pre" style="margin-top:.7rem">' + esc(s.특이사항) + '</div>' : '') + '</div>' +
     '<div class="card"><h3>최근 출석 <span class="muted">(초록=출석)</span></h3><div class="dots">' + (dots || '<span class="muted">기록 없음</span>') + '</div>' +
-    '<p class="muted" style="margin:.5rem 0 0">전체 ' + d.attendance.length + '번 기록 중 출석 ' + pc + '번' + (d.attendance[0] ? ' · 마지막 기록 ' + fmtD(d.attendance[0].날짜) : '') + '</p></div>' +
+    '<p class="muted" style="margin:.5rem 0 0">' + (past ? viewYear() + '년 ' : '전체 ') + d.attendance.length + '번 기록 중 출석 ' + pc + '번' + (d.attendance[0] ? ' · 마지막 기록 ' + fmtD(d.attendance[0].날짜) : '') + '</p>' + past + '</div>' +
     memoList(d.memos, can) +
     (can ? '<button class="btn light" onclick="studentForm(\'' + s.ID + '\')">학생 정보 고치기</button>'
       : '<button class="btn light" onclick="memoForm(\'' + s.ID + '\')">' + ic('pen') + ' 정보 메모 남기기</button><p class="muted" style="margin:.35rem 0 0;text-align:center">다른 반 학생이라 메모로 남기면 담임 선생님이 반영해요</p>') + '</div><div>' +
@@ -3695,6 +3753,8 @@ VIEWS.student = function (p) {
     '<h3 style="margin:1rem 0 .2rem">면담·심방 기록</h3>' + notes + '</div></div>';
 };
 
+/** 두 해 시트가 있을 때: 함께 저장되는 칸 안내 */
+function shareHint(t) { return (S.boot.years || []).length > 1 ? '<p class="muted" style="font-size:.8rem;margin:.7rem 0 0">' + t + ' 다른 해 명단에도 함께 저장돼요.</p>' : ''; }
 function studentForm(id, cls) {
   var s = id ? (S.params._data && S.params._data.student) || stuById(id) : { 반: cls || myClass(), 상태: '재적' };
   var mine = myClassSet(), cl = isAdmin() ? classNames() : classNames().filter(function (c) { return mine[c]; });
@@ -3706,7 +3766,7 @@ function studentForm(id, cls) {
     f('이름') + '<div class="row"><div><label>반</label><select id="f_반">' + clsOpts + '</select></div><div><label>상태</label><select id="f_상태">' + stOpts + '</select></div></div>' +
     '<label>성별</label><select id="f_성별"><option value="">-</option><option' + (s.성별 === '여' ? ' selected' : '') + '>여</option><option' + (s.성별 === '남' ? ' selected' : '') + '>남</option></select>' +
     f('연락처', '010-0000-0000', 'tel') + f('학교') + '<div class="row"><div>' + f('생년월일', '2010-01-01') + '</div><div style="flex:0 0 7rem">' + luSel('f_양음력', s.양음력) + '</div></div>' + f('보호자') + f('보호자연락처', '', 'tel') +
-    '<label>특이사항</label><textarea id="f_특이사항">' + esc(s.특이사항 || '') + '</textarea>' +
+    '<label>특이사항</label><textarea id="f_특이사항">' + esc(s.특이사항 || '') + '</textarea>' + (id ? shareHint('이름 · 연락처 · 생일 · 학교 · 보호자는') : '') +
     '<button class="btn" style="margin-top:1rem" onclick="saveStudent(\'' + (id || '') + '\')">저장</button>');
 }
 function saveStudent(id) {
@@ -3736,7 +3796,7 @@ VIEWS.newcomers = function (p) {
       return '<button class="wk ' + (n[w] ? 'on' : '') + '" onclick="toggleWeek(\'' + n.ID + '\',\'' + w + '\')">' + w + '' + '</button>';
     }).join('');
     return '<div class="card"><div style="display:flex;gap:.6rem;align-items:center"><div style="flex:1"><h3>' + esc(n.이름) + ' <span class="badge">' + esc(n.배정반 || '반 미정') + '</span>' +
-      (n.상태 === '등반완료' ? ' <span class="badge g">등반완료</span>' : '') + '</h3>' +
+      (n.상태 === '등반완료' ? ' <span class="badge g">등반완료</span>' : '') + (/@\d{4}$/.test(n.ID) ? ' <span class="badge w">' + n.ID.slice(-4) + '년에서 이어짐</span>' : '') + '</h3>' +
       (function () { var s = n.학생ID ? stuById(n.학생ID) : null; return s ? '<a class="muted" style="font-size:.82rem" href="javascript:void 0" onclick="go(\'student\',{id:\'' + s.ID + '\'})">학생 명단 ' + esc(s.반) + '반 · 학생 정보 보기 ›</a>' : ''; })() +
       '<div class="muted">' + esc(fmtD(n.등록일)) + ' 등록 · ' + esc(n['학교/학년'] || '') + (n.전도자 ? ' · 전도: ' + esc(n.전도자) : '') + '</div></div>' +
       (n.연락처 ? '<a class="call" href="tel:' + tel(n.연락처) + '">' + ic('phone') + '전화</a>' : '') + '</div>' +
@@ -3796,7 +3856,7 @@ function promote(id) {
 /* ---------- 면담 기록 ---------- */
 var NOTE_TYPES = ['심방', '전화', '카톡/문자', '상담', '출석부메모', '새신자', '기타'];
 function noteCard(n) {
-  return '<div class="card"><div class="muted"><b>' + esc(fmtD(n.날짜)) + '</b> · <span class="badge">' + esc(n.유형) + '</span>' + (n.교사 ? ' · ' + esc(n.교사) : '') + (n.장소 ? ' · ' + esc(n.장소) : '') + '</div>' +
+  return '<div class="card"><div class="muted"><b>' + esc(fmtD(n.날짜, !!n.연도)) + '</b> · <span class="badge">' + esc(n.유형) + '</span>' + (n.교사 ? ' · ' + esc(n.교사) : '') + (n.장소 ? ' · ' + esc(n.장소) : '') + '</div>' +
     '<h3 style="margin-top:.3rem">' + esc(n.이름) + (n.반 ? ' <span class="muted">' + esc(n.반) + '반</span>' : '') + '</h3><div class="pre">' + esc(n.내용) + '</div></div>';
 }
 /* ---------- 면담: 학생마다 최근 기록 (출석 체크 · 출석부 · 학생 명단 · 면담 화면에서 같이 씀) ---------- */
@@ -3995,12 +4055,14 @@ function sheetDays(P) {
     if (ch) { saveSnapSoon(); if (P._data) render(); }
   }).catch(function () {});
 }
+/** 출석부 끝 주일: 지난 해를 보고 있으면 그 해 마지막 주일, 아니면 지난 주일 */
+function sheetLast() { var y = viewYear(); return y < todayStr().slice(0, 4) ? lastSundayOf(y) : lastSunday(); }
 function sheetRange(per) {
-  var y = +todayStr().slice(0, 4);
-  return { from: per === '4주' ? addDays(lastSunday(), -21) : per === '12주' ? addDays(lastSunday(), -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01', to: (per === '작년' ? y - 1 : y) + '-12-31' };
+  var y = +viewYear(), last = sheetLast();
+  return { from: per === '4주' ? addDays(last, -21) : per === '12주' ? addDays(last, -77) : per === '올해' ? y + '-01-01' : (y - 1) + '-01-01', to: (per === '작년' ? y - 1 : y) + '-12-31' };
 }
 VIEWS.sheet = function (p) {
-  var per = p.per || '4주', cls = p.cls || '전체', y = +todayStr().slice(0, 4);
+  var per = p.per || '4주', cls = p.cls || '전체', y = +viewYear(), oldY = function (d) { return d.slice(0, 4) < String(y); };
   var head = topbar('출석부 전체표') +
     '<div class="chips">' + ['4주', '12주', '올해', '작년'].map(function (x) {
       return '<button class="chip ' + (x === per ? 'on' : '') + '" onclick="go(\'sheet\',{per:\'' + x + '\',cls:\'' + cls + '\'},true)">' + (x === '4주' ? '최근 4주' : x === '12주' ? '최근 12주' : x === '올해' ? y + '년' : (y - 1) + '년') + '</button>';
@@ -4021,7 +4083,7 @@ VIEWS.sheet = function (p) {
   attDays().forEach(function (x) { if (x.날짜 >= from && (per !== '작년' || x.날짜.slice(0, 4) === String(y - 1)) && (per !== '올해' || x.날짜.slice(0, 4) === String(y))) dates[x.날짜] = 1; });
   if (!Object.keys(dates).length) return head + '<div class="empty">이 기간에는 출석 기록이 없어요</div>';
   // 기록이 하나도 없는 주일도 칸을 만들어 둠 (첫 기록 주일 ~ 지난 주일) → 통째로 빠진 주도 보이게
-  var lastS = per === '작년' ? lastSundayOf(y - 1) : lastSunday(), sd = parseD(dl0[0] || todayStr());
+  var lastS = per === '작년' ? lastSundayOf(y - 1) : sheetLast(), sd = parseD(dl0[0] || todayStr());
   sd.setDate(sd.getDate() + (7 - sd.getDay()) % 7);
   for (var dd = ymd(sd); dl0.length && dd <= lastS && dd < todayStr(); dd = addDays(dd, 7)) dates[dd] = 1;
   var dl = Object.keys(dates).sort();
@@ -4031,7 +4093,7 @@ VIEWS.sheet = function (p) {
   // 반 · 날짜별로 기록이 하나도 없으면 = 출석을 안 넣은 날 (누락)
   var clsHas = {}, clsIn = {};
   list.forEach(function (s) { clsIn[s.반] = 1; dl.forEach(function (d) { if (map[s.ID + '|' + d]) clsHas[s.반 + '|' + d] = 1; }); });
-  var tdy = todayStr(), miss = function (c, d) { return d < tdy && parseD(d).getDay() === 0 && !clsHas[c + '|' + d]; };   // 오늘(아직 넣는 중)과 주일 아닌 날은 빼고
+  var tdy = todayStr(), miss = function (c, d) { return d < tdy && !oldY(d) && parseD(d).getDay() === 0 && !clsHas[c + '|' + d]; };   // 오늘(아직 넣는 중)과 주일 아닌 날은 빼고
   var missL = [], missD = {};
   dl.forEach(function (d) {
     var cs = order.filter(function (c) { return clsIn[c] && miss(c, d); });
@@ -4047,9 +4109,9 @@ VIEWS.sheet = function (p) {
     }
     var cnt = 0, days = 0;
     var cells = dl.map(function (d, i) {
-      var r = map[s.ID + '|' + d], sp = !!attDayOf(d);
+      var r = map[s.ID + '|' + d], sp = !!attDayOf(d) || (oldY(d) && parseD(d).getDay() !== 0);
       if (miss(s.반, d)) return '<td class="ms" title="이 반은 이날 출석을 안 넣었어요">?</td>';
-      if (!sp) days++;
+      if (!sp && (r || !oldY(d))) days++;   // 지난해에 명단에 없던 학생(새 고1)은 그 주를 세지 않음
       if (!r) return '<td' + (sp ? ' class="xdc"' : '') + '></td>';
       var t = r[3] ? ' title="' + esc(r[3]) + '"' : '';
       if (r[2] === '출석') { if (!sp) cnt++; tot[i]++; return '<td class="o' + (sp ? ' xdc' : '') + '"' + t + '>O</td>'; }
@@ -4299,7 +4361,7 @@ function blWeekNo(date) { var d = parseD(date), j = new Date(d.getFullYear(), 0,
 function blData(d, date) {
   var r = blRow(d, date), sample = !r, S0 = BL_SAMPLE;
   var c = (d['찬양콘티'] || []).filter(function (x) { return x.날짜 === date; })[0];
-  var mon = (+date.slice(5, 7)) + '월', lead = ((d['찬양인도'] || []).filter(function (x) { return x.월 === mon; })[0] || {})[weekOf(date) + '주'];
+  var lead = leadOf(d['찬양인도'], date);
   var pr = (d['기도봉헌'] || []).filter(function (x) { return x.날짜 === date; })[0] || {};
   var src = r || S0, B = { date: date, sample: sample, no: blWeekNo(date) };
   ['설교제목', '본문', '설교자', '본문말씀', '한마디', '사회', '광고', '기도제목', '묵상_성경', '묵상_신학', '묵상_역사', '묵상_적용', '묵상_찬양', '나눔질문', '나눔도움'].forEach(function (k) { B[k] = String(src[k] || '').trim(); });
@@ -4453,7 +4515,7 @@ function blForm(d, date) {
 /** 다른 메뉴에서 자동으로 오는 것 (샘플 없이 실제 값만) */
 function blAuto(d, date) {
   var c = (d['찬양콘티'] || []).filter(function (x) { return x.날짜 === date; })[0];
-  var mon = (+date.slice(5, 7)) + '월', lead = ((d['찬양인도'] || []).filter(function (x) { return x.월 === mon; })[0] || {})[weekOf(date) + '주'];
+  var lead = leadOf(d['찬양인도'], date);
   var pr = (d['기도봉헌'] || []).filter(function (x) { return x.날짜 === date; })[0] || {};
   return { 인도: blName((c && c.인도) || lead), 기도: blName(pr.기도자), 봉헌: String(pr.봉헌 || pr.학년반 || '').trim(), 곡: c ? blSongs(c.내용).map(function (x) { return x[0]; }).join(', ') : '', 묵상: c ? String(c.묵상 || '').trim() : '' };
 }
@@ -5136,7 +5198,7 @@ function saveMin(id) {
 function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261223185537';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261224101504';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5488,8 +5550,7 @@ VIEWS.stuHome = function () {
   var bd = S.stuBl ? stuBlDate(bl) : sun, r = S.stuBl ? blRow(bl, bd) : null, old = r && bd !== sun;
   var pr = (bl['기도봉헌'] || []).filter(function (x) { return x.날짜 === sun; })[0];
   var cl = (bl['찬양콘티'] || []).filter(function (x) { return x.날짜 === sun; })[0];
-  var lr = (bl['찬양인도'] || []).filter(function (x) { return x.월 === (+sun.slice(5, 7)) + '월'; })[0] || {};
-  var lead = cl && cl.인도 ? cl.인도 : lr[weekOf(sun) + '주'] || '';
+  var lead = cl && cl.인도 ? cl.인도 : leadOf(bl['찬양인도'], sun);
   var songs = cl && cl.내용 ? grSongs(cl.내용).join(' · ') : '';
   var s1 = r ? String(r.설교요약 || '').split('\n')[0] : '', one = r ? (r.한마디 || (s1.match(/^.*?[.!?](\s|$)/) || [s1])[0].trim()) : '';
   var who = [];

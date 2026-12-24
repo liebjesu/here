@@ -1856,7 +1856,7 @@ function loadSpec(view, p) {
     case 'officers': return { key: 'officers', action: 'getTab', payload: { tabs: ['임역원', '임역원회의'] } };
     case 'tatt': return { key: 'tatt', action: 'getTab', payload: { tabs: ['교사모임', '교사출석'] } };
     case 'requests': case 'reqApp': case 'reqIdea': case 'reqPlan': return { key: 'requests', action: 'getRequests', payload: {} };
-    case 'finance': return { key: 'finance', action: 'getTab', payload: { tabs: ['회계', '예산'] } };
+    case 'finance': return { key: 'finance', action: 'getTab', payload: { tabs: ['회계', '예산', '회계이월'] } };
     case 'report': return { key: 'report:' + rpDate(p), action: 'getReport', payload: { date: rpDate(p) } };
     case 'admTeachers': return isAdmin() ? { key: 'admTeachers', action: 'getTeachers', payload: {} } : null;
   }
@@ -5380,7 +5380,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261224104456';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261224105246';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6119,6 +6119,7 @@ VIEWS.admStuApp = function (p) {
   }).join('') + '</tbody></table></div>' : '<div class="empty">아직 학생 기록이 없어요</div>';
   return topbar('학생 앱 (테스트)') +
     '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 비밀번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 다른 친구의 연락처 · 생일과 선생님 자료(출석부 · 면담)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
+    (d.from ? '<div class="hint" style="margin-top:.5rem">' + esc(d.from) + '년에 정한 값을 그대로 쓰고 있어요. 여기서 저장하면 ' + esc(S.boot.year) + '년 값으로 따로 정해져요.</div>' : '') +
     '<div class="card"><label>학생 비밀번호 (모든 학생 같음 · 숫자 4자리)</label><input id="sa_pw" inputmode="numeric" maxlength="4" value="' + esc(d.pw) + '">' +
     '<label>교회 주소 또는 구글 지도 링크</label><div class="row"><input id="sa_addr" value="' + esc(d.addr || '서울특별시 양천구 신월로 270') + '" placeholder="예: 서울특별시 양천구 신월로 270 · 또는 지도 공유 링크"><button class="btn light small" style="flex:0 0 auto" onclick="stuGeoFind()">' + ic('search') + ' 찾기</button></div>' +
     '<div id="sa_map" class="gmap tall"></div>' +
@@ -6173,6 +6174,37 @@ function wonS(n) {
 function num(v) { return +String(v || '').replace(/\D/g, '') || 0; }
 function amt(r) { return num(r.금액); }
 function finSum(rows, kind, g) { return rows.reduce(function (a, r) { return a + ((!kind || r.구분 === kind) && (!g || r.재원 === g) ? amt(r) : 0); }, 0); }
+/* 이월금: 지난 해에서 넘어온 돈 (시트 '회계이월', 재원마다 한 줄 · 모자라면 -) */
+function snum(v) { v = String(v == null ? '' : v).trim(); return (/^[-−]/.test(v) ? -1 : 1) * num(v) || 0; }
+function finCarry(d, g) { return (d['회계이월'] || []).reduce(function (a, r) { return a + (!g || r.재원 === g ? snum(r.금액) : 0); }, 0); }
+function finCarryForm() {
+  if (!canFinEdit()) { toast('보기만 할 수 있어요'); return; }
+  call('getFinPrev').then(function (pv) {
+    if (S.view !== 'finance' || !S.params._data) return;
+    var d = S.params._data, G = pv.G || null, set = {}; (d['회계이월'] || []).forEach(function (r) { set[r.재원] = r; });
+    FF.prev = G;
+    modal('<h2>' + esc(S.boot.year) + '년 이월금</h2><p class="muted" style="margin:.2rem 0 0">' + esc(pv.year) + '년에서 넘어온 돈을 재원마다 적어 주세요. 잔액과 보고서에 더해져요.</p>' +
+      (G ? (todayStr().slice(0, 4) <= pv.year ? '<div class="hint warn" style="margin-top:.5rem">' + esc(pv.year) + '년이 아직 끝나지 않았어요. 기록이 더 생기면 여기서 다시 맞춰 주세요.</div>' : '') : '<div class="hint" style="margin-top:.5rem">' + esc(pv.year) + '년 회계 자료를 볼 수 없어요. 금액을 직접 적어 주세요.</div>') +
+      FG.map(function (g, i) {
+        var v = set[g] ? snum(set[g].금액) : G ? Math.max(0, G[g]) : 0;
+        return '<label>' + g + (G ? ' <span class="muted">(' + esc(pv.year) + '년 잔액 ' + won(G[g]) + ')</span>' : '') + '</label><input id="fc_' + i + '" value="' + v.toLocaleString('ko-KR') + '" oninput="fcAmt(this)" placeholder="0">';
+      }).join('') +
+      (G ? '<button class="btn light small" style="margin-top:.6rem" onclick="fcFill()">' + esc(pv.year) + '년 잔액 그대로 채우기</button>' : '') +
+      '<p class="muted" style="margin:.5rem 0 0;font-size:.8rem">남은 예산을 돌려주었거나 넘기지 않으면 0으로 두세요. 모자란 돈은 앞에 - 를 붙여요.</p>' +
+      '<button class="btn" style="margin-top:.8rem" onclick="saveCarry()">저장</button>');
+  }).catch(function () {});
+}
+function fcAmt(el) { var neg = /^\s*[-−]/.test(el.value), v = el.value.replace(/\D/g, '').slice(0, 12); el.value = (neg ? '-' : '') + (v ? (+v).toLocaleString('ko-KR') : ''); }
+function fcFill() { FG.forEach(function (g, i) { $('fc_' + i).value = FF.prev[g].toLocaleString('ko-KR'); }); }
+function saveCarry() {
+  var d = S.params._data, L = d['회계이월'] = d['회계이월'] || [];
+  FG.forEach(function (g, i) {
+    var v = String(snum($('fc_' + i).value)), old = L.filter(function (r) { return r.재원 === g; })[0];
+    if (old && String(snum(old.금액)) === v) return;
+    upsertLocal(L, { 재원: g, 금액: v, 기록자: S.user }, '재원'); enqueue('saveTabRow', { tab: '회계이월', row: { 재원: g, 금액: v } });
+  });
+  closeModal(); render(); toast('이월금을 저장했어요');
+}
 function budgetOf(d) { return (d['예산'] || []).reduce(function (a, b) { return a + num(b.예산액); }, 0); }
 function finSort(a, b) { if (a.날짜 !== b.날짜) return (a.날짜 || '') < (b.날짜 || '') ? 1 : -1; return (a.기록일시 || '') < (b.기록일시 || '') ? 1 : -1; }
 function fgCls(g) { return g === '후원금' ? 'fg1' : g === '비예산' ? 'fg2' : ''; }
@@ -6189,7 +6221,7 @@ function periodRange(k) {
 function periodName(k) { return (PERIODS.filter(function (p) { return p[0] === k; })[0] || PERIODS[0])[1]; }
 
 VIEWS.finance = function (p) {
-  if (!S.params._data) { callLive('getTab', { tabs: ['회계', '예산'] }, function (d) { S.params._data = d; render(); }); return loadingView('회계'); }
+  if (!S.params._data) { callLive('getTab', { tabs: ['회계', '예산', '회계이월'] }, function (d) { S.params._data = d; render(); }); return loadingView('회계'); }
   var d = S.params._data, t = p.t || '요약', ed = canFinEdit();
   var body = t === '요약' ? finSummary(d, ed) : t === '내역' ? finList(d, p, ed) : t === '예산' ? finBudget(d, ed) : finReport(d, p);
   return topbar(S.boot.year + '년 회계', ed ? '<button class="btn small" onclick="finForm(\'\')">+ 기록</button>' : '') + ptabs('t', ['요약', '내역', '예산', '보고서'].map(function (x) { return [x, x]; }), t) + body;
@@ -6201,12 +6233,13 @@ function finItem(r) {
     '<span class="fa ' + (isIn ? 'in' : 'out') + '">' + (isIn ? '+' : '−') + won(amt(r)) + '</span></button>';
 }
 function finSummary(d, ed) {
-  var R = d['회계'], inc = finSum(R, '수입'), out = finSum(R, '지출'), B = budgetOf(d), used = finSum(R, '지출', '예산');
+  var R = d['회계'], inc = finSum(R, '수입'), out = finSum(R, '지출'), B = budgetOf(d), used = finSum(R, '지출', '예산'), car = finCarry(d), hasC = (d['회계이월'] || []).length;
   var pct = B ? Math.round(used / B * 100) : 0;
-  var head = '<div class="stat-big fin"><div><b>' + wonS(inc) + '</b><span>수입</span></div><div><b>' + wonS(out) + '</b><span>지출</span></div><div><b class="' + (inc - out < 0 ? 'r' : '') + '">' + wonS(inc - out) + '</b><span>잔액</span></div></div>';
-  var groups = '<div class="card"><h3>재원별</h3><table class="ftbl"><thead><tr><th></th><th>수입</th><th>지출</th><th>잔액</th></tr></thead><tbody>' + FG.map(function (g) {
-    var i = finSum(R, '수입', g), o = finSum(R, '지출', g);
-    return '<tr><th>' + g + '</th><td>' + won(i) + '</td><td>' + won(o) + '</td><td><b>' + won(i - o) + '</b></td></tr>';
+  var head = '<div class="stat-big fin"><div><b>' + wonS(inc) + '</b><span>수입</span></div><div><b>' + wonS(out) + '</b><span>지출</span></div><div><b class="' + (car + inc - out < 0 ? 'r' : '') + '">' + wonS(car + inc - out) + '</b><span>잔액</span></div></div>' +
+    (hasC || ed ? '<div class="hint" style="display:flex;align-items:center;gap:.5rem"><span style="flex:1">' + (hasC ? '지난해에서 넘어온 돈 <b>' + won(car) + '</b> 포함' : '지난해에서 넘어온 돈(이월금)을 아직 안 적었어요') + '</span>' + (ed ? '<button class="btn light small" style="width:auto;flex:none" onclick="finCarryForm()">' + (hasC ? '고치기' : '적기') + '</button>' : '') + '</div>' : '');
+  var groups = '<div class="card"><h3>재원별</h3><table class="ftbl"><thead><tr><th></th>' + (hasC ? '<th>이월</th>' : '') + '<th>수입</th><th>지출</th><th>잔액</th></tr></thead><tbody>' + FG.map(function (g) {
+    var i = finSum(R, '수입', g), o = finSum(R, '지출', g), c0 = finCarry(d, g);
+    return '<tr><th>' + g + '</th>' + (hasC ? '<td>' + won(c0) + '</td>' : '') + '<td>' + won(i) + '</td><td>' + won(o) + '</td><td><b>' + won(c0 + i - o) + '</b></td></tr>';
   }).join('') + '</tbody></table></div>';
   var bud = '<button class="card fcard" onclick="S.params.t=\'예산\';render()"><h3>예산 집행 <span class="muted">' + pct + '%</span></h3><div class="meter' + (pct > 100 ? ' over' : '') + '"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
     '<div class="muted" style="margin-top:.3rem">' + (B ? '예산 ' + won(B) + ' 중 ' + won(used) + ' 사용 · 남은 예산 <b>' + won(B - used) + '</b>' : '예산 항목을 넣으면 집행률이 보여요') + '</div></button>';
@@ -6325,7 +6358,7 @@ function finCalc(d, pk) {
   var before = R.filter(function (r) { return (r.날짜 || '') < rg[0]; });
   var L = R.filter(function (r) { return r.날짜 >= rg[0] && r.날짜 <= rg[1]; }).sort(function (a, b) { return -finSort(a, b); });
   var upto = R.filter(function (r) { return (r.날짜 || '') <= rg[1]; });
-  var G = FG.map(function (g) { var b = finSum(before, '수입', g) - finSum(before, '지출', g), i = finSum(L, '수입', g), o = finSum(L, '지출', g); return [g, b, i, o, b + i - o]; });
+  var G = FG.map(function (g) { var b = finCarry(d, g) + finSum(before, '수입', g) - finSum(before, '지출', g), i = finSum(L, '수입', g), o = finSum(L, '지출', g); return [g, b, i, o, b + i - o]; });
   var T = G.reduce(function (a, x) { return [a[0], a[1] + x[1], a[2] + x[2], a[3] + x[3], a[4] + x[4]]; }, ['합계', 0, 0, 0, 0]);
   var byItem = function (kind) {
     var m = {}, order = [];
@@ -6368,7 +6401,7 @@ function finCsv() {
   var pk = S.params.pk || 'all', c = finCalc(S.params._data, pk);
   var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var head = ['날짜', '구분', '재원', '항목', '내용', '금액', '결제', '영수증', '비고', '기록자'];
-  var lines = [head.join(',')].concat(c.L.map(function (r) { return head.map(function (h) { return q(h === '금액' ? amt(r) : r[h]); }).join(','); }));
+  var lines = [head.join(',')].concat(c.G.filter(function (x) { return x[1]; }).map(function (x) { return [c.rg[0], '이월', x[0], '이월금', '', x[1], '', '', '', ''].join(','); })).concat(c.L.map(function (r) { return head.map(function (h) { return q(h === '금액' ? amt(r) : r[h]); }).join(','); }));
   var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'HERE_회계_' + S.boot.year + '_' + periodName(pk) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -6376,8 +6409,8 @@ function finCsv() {
 function finShareText() {
   var pk = S.params.pk || 'all', c = finCalc(S.params._data, pk);
   var t = '[' + APP_SUB + ' 회계 보고] ' + S.boot.year + '년 ' + periodName(pk) + '\n' +
-    '수입 ' + won(c.T[2]) + ' · 지출 ' + won(c.T[3]) + ' · 잔액 ' + won(c.T[4]) + '\n' +
-    c.G.map(function (x) { return '- ' + x[0] + ': 수입 ' + won(x[2]) + ', 지출 ' + won(x[3]) + ', 잔액 ' + won(x[4]); }).join('\n') +
+    (c.G.some(function (x) { return x[1]; }) ? '이월 ' + won(c.T[1]) + ' · ' : '') + '수입 ' + won(c.T[2]) + ' · 지출 ' + won(c.T[3]) + ' · 잔액 ' + won(c.T[4]) + '\n' +
+    c.G.map(function (x) { return '- ' + x[0] + ': ' + (x[1] ? '이월 ' + won(x[1]) + ', ' : '') + '수입 ' + won(x[2]) + ', 지출 ' + won(x[3]) + ', 잔액 ' + won(x[4]); }).join('\n') +
     (c.budget ? '\n예산 집행 ' + Math.round(c.usedTo / c.budget * 100) + '% (' + won(c.usedTo) + ' / ' + won(c.budget) + ')' : '') +
     (c.out.length ? '\n주요 지출: ' + c.out.slice(0, 5).map(function (x) { return x[0] + ' ' + won(x[1].t); }).join(', ') : '');
   copyText(t, '보고 내용을 복사했어요');

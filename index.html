@@ -1933,7 +1933,7 @@ function failLabel(o) {
   if (a === 'saveAttendance') { var c = {}; (p.records || []).forEach(function (x) { c[x.반] = 1; }); return fmtD(p.date) + ' 출석 · ' + Object.keys(c).map(function (x) { return x + '반'; }).join(', '); }
   if (a === 'bulkStudents') return '학생 반 · 상태 ' + (p.items || []).length + '명';
   if (!nm) { var id = p.id || r.ID, L = [students(), CACHE.newcomers, CACHE.ministry, CACHE.notices]; L.forEach(function (l) { (Array.isArray(l) ? l : []).forEach(function (x) { if (id && x.ID === id && !nm) nm = x.이름 || x.사역명 || x.제목 || ''; }); }); }
-  var k = p.tab || { saveStudent: '학생 정보', saveNewcomer: '새신자', saveNote: '면담 기록', saveNotice: '공지', deleteNotice: '공지', saveMinistry: '일정 · 사역', deleteMinistry: '일정 · 사역', assignTeacher: '담임 배정', saveTeacherAtt: '교사 출석' }[a] || '기록';
+  var k = p.tab || { saveStudent: '학생 정보', saveNewcomer: '새신자', saveNote: '면담 기록', saveNotice: '공지', deleteNotice: '공지', saveMinistry: '일정', deleteMinistry: '일정', assignTeacher: '담임 배정', saveTeacherAtt: '교사 출석' }[a] || '기록';
   return k + (r.날짜 || p.date ? ' · ' + fmtD(r.날짜 || p.date) : r.월 ? ' · ' + r.월 : '') + (nm ? ' · ' + nm : '') + (/^delete/.test(a) ? ' 삭제' : '');
 }
 /** 쓴 내용 (다시 옮겨 적을 수 있게) */
@@ -2261,13 +2261,11 @@ VIEWS.admin = function () {
     return '<button class="tile ' + cls + ' wide" onclick="go(\'' + view + '\')" style="min-height:4.4rem"><span class="ib">' + ic(icon) + '</span><span><b>' + title + '</b><small style="text-transform:none;letter-spacing:0;font-size:.78rem;font-weight:600;color:var(--sub)">' + desc + '</small></span></button>';
   };
   return topbar('구성 관리') +
-    '<div class="hint" style="margin-top:.7rem">' + esc(S.boot.year) + '년 구성을 고치는 곳입니다.</div>' +
+    '<div class="hint" style="margin-top:.7rem">' + esc(S.boot.year) + '년 구성을 고치는 곳입니다. 학생 명단과 조직표는 홈 메뉴에서 고쳐요.</div>' +
     '<h3 class="mg-h">선생님</h3><div class="tiles">' +
     item('people', 't-blue', '선생님 정보 · 권한', '이름 · 직분 · 연락처(로그인 번호) · 생일 · 앱 권한', 'admTeachers') +
     item('layers', 't-lime', '반 편성 · 담임 배정', '반 추가/삭제, 반마다 담임 선생님', 'admClasses') +
-    item('org', 't-lilac', '조직표', '교역자 · 부장 · 총무 등 섬김이', 'org') +
     '</div><h3 class="mg-h">학생</h3><div class="tiles">' +
-    item('student', 't-sky', '학생 명단', '학생 추가 · 정보 고치기', 'students') +
     item('check', 't-rose', '학생 반 배정', '학생마다 반 · 상태(재적/장결/졸업) 한꺼번에', 'admStudents') +
     '</div><h3 class="mg-h">앱 운영</h3><div class="tiles">' +
     item('calendar', 't-lilac', '연도 관리', '연도별 시트, 새 연도 시작하기', 'admYears') +
@@ -2910,7 +2908,8 @@ VIEWS.admYears = function () {
       (y.연도 !== S.boot.year ? '<button class="btn light small" onclick="switchYear(\'' + y.연도 + '\')">이 연도 보기</button>' : '') +
       '<a class="btn light small" href="' + esc(y.url) + '" target="_blank">시트</a></div>';
   }).join('');
-  var create = isSuper()
+  var early = todayStr() < (+next - 1) + '-10-01';   // 너무 일찍 만들지 않게: 그 전해 10월부터
+  var create = isSuper() && early ? '<p class="muted">' + next + '년 시트는 ' + (+next - 1) + '년 10월부터 여기서 만들 수 있어요.</p>' : isSuper()
     ? '<div class="card" style="background:var(--p-lilac);border-color:#ddd3ff"><h3>' + next + '년 새로 시작하기</h3><div class="muted pre">' +
       '새 구글시트를 만들고 아래처럼 옮깁니다.\n· 고1 → 고2, 고2 → 고3 (재적·장결 학생)\n· 고3은 졸업으로 빠짐 · 새 고1(지금 중3)은 나중에 추가\n· 선생님은 모두 옮기고, 담임은 학생을 따라 한 학년 위 반으로 임시 배정 (고3 담임 → 고1)\n· 출석·면담·새신자·공지는 새로 시작 (' + ys[ys.length - 1].연도 + '년 자료는 그대로 남음)</div>' +
       '<button class="btn" style="margin-top:.8rem" onclick="createYear(\'' + next + '\')">' + next + '년 시트 만들기</button></div>'
@@ -2996,25 +2995,23 @@ VIEWS.home = function () {
     '<b>' + (hc ? esc(hc) + '반 출석 체크' : '출석 체크') + '</b><p>' + (xdT ? '오늘은 ' + esc(xdT.이름) + '! 함께한 친구들을 기록해 주세요.' : attLine(sun, fut)) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
     myAttCard() + '</div>' +
     weekCard(n) + memoCard() + rqCard() + birthdayCard() + installBanner() + '</div>' +
-    G('학생 · 우리 반', M('student', '학생 명단', 'students', 't-blue', '학생 명단 연락처 반') +
+    G('학생', M('student', '학생 명단', 'students', 't-blue', '학생 명단 연락처 반 추가') +
       M('grid', '출석부', 'sheet', 't-sky', '학생 출석부 표 전체') +
       M('sprout', '새신자', 'newcomers', 't-lime', '학생 새친구') +
-      M('chat', '면담', 'notes', 't-peach', '학생 상담 기록') +
-      M('chart', '통계', 'stats', 't-sky', '학생 출석률')) +
-    G('선생님', M('book', '교사 주소록', 'directory', 't-lilac', '교사 선생님 연락처 생일') +
-      M('org', '조직표', 'org', 't-lime', '교사 조직 섬김이')) +
-    G('예배 · 사역', M('calendar', '사역 준비', 'ministry', 't-lilac', '사역 일정 행사 준비') +
-      M('pray', '기도·봉헌', 'prayer', 't-rose', '기도 봉헌 순서') +
-      M('music', '찬양팀', 'worship', 't-sky', '찬양 콘티') +
+      M('chat', '면담', 'notes', 't-peach', '학생 상담 기록')) +
+    G('교사', M('book', '교사 주소록', 'directory', 't-lilac', '교사 선생님 연락처 생일') +
+      M('usercheck', '교사 출석', 'tatt', 't-lime', '교사 선생님 내 출석 체크 모임') +
+      M('calendar', '일정', 'ministry', 't-lilac', '사역 준비 일정 행사 달력 수련회') +
+      M('pray', '기도·봉헌', 'prayer', 't-rose', '대표기도 봉헌 순서')) +
+    G('예배 · 섬김', M('music', '찬양팀', 'worship', 't-sky', '찬양 콘티') +
       M('chat', '은혜나눔', 'grace', 't-rose', '은혜나눔 찬양 말씀 묵상 댓글 이모지 학생') +
-      M('star', '임역원', 'officers', 't-peach', '임역원 회의') +
       M('calendar', '교회력', 'churchyear', 't-lilac', '교회력 절기 대림절 성탄절 사순절 부활절 성령강림절 총회 제정주일') +
-      M('doc', '주간 보고서', 'report', 't-sky', '서기 주간 교육활동 보고서 헌금 출석 결재')) +
-    G('요청 · 건의', M('wrench', '앱 수정 요청', 'reqApp', 't-sky', '앱 수정 요청 불편 오류 버그 접수') +
-      M('bulb', '고등부 건의', 'reqIdea', 't-peach', '건의 제안 의견 접수') +
-      M('doc', '사역 기안', 'reqPlan', 't-lilac', '기안 기안문 졸업여행 회식 수련회 계획 접수') +
-      M('inbox', '접수함', 'requests', 't-lime', '접수 전체 답변 상태')) +
-    G('운영', M('coin', '회계', 'finance', 't-lime', '예산 후원 지출 수입') +
+      M('star', '임역원', 'officers', 't-peach', '임역원 회의') +
+      M('org', '조직표', 'org', 't-lime', '교사 조직 섬김이 담임')) +
+    G('기록 · 운영', M('chart', '출석 통계', 'stats', 't-sky', '학생 출석률') +
+      M('doc', '주간 보고서', 'report', 't-sky', '서기 주간 교육활동 보고서 헌금 출석 결재') +
+      M('coin', '회계', 'finance', 't-lime', '예산 후원 지출 수입') +
+      M('inbox', '요청·건의', 'requests', 't-peach', '앱 수정 요청 불편 오류 버그 고등부 건의 제안 의견 사역 기안 기안문 졸업여행 회식 수련회 계획 접수함 답변') +
       (isAdmin() ? M('gear', '구성 관리', 'admin', 't-peach', '관리 구성 설정 권한 반편성') : '')) +
     '<div class="empty" id="mnone" hidden>찾는 메뉴가 없어요</div>' +
     (S._mjump = GN, '') +
@@ -3207,7 +3204,7 @@ function bnav() {
   var v = S.view, tab = v === 'home' ? 'home' : v === 'ministry' ? 'ministry' : v === 'notices' ? 'notices' : v === 'settings' ? 'settings' : '';
   var B = function (k, icon, label, extra) { return '<button class="' + (tab === k ? 'on' : '') + '" onclick="navTab(\'' + k + '\')"' + (tab === k ? ' aria-current="page"' : '') + '>' + ic(icon) + label + (extra || '') + '</button>'; };
   return '<nav class="bnav" aria-label="아래 메뉴"><div class="in">' + B('home', 'home', '홈') + B('ministry', 'calendar', '일정') +
-    B('notices', 'bell', '알림', newNotice() && tab !== 'notices' ? '<i class="dot"></i>' : '') + B('settings', 'gear', '설정') + '</div></nav>';
+    B('notices', 'bell', '공지', newNotice() && tab !== 'notices' ? '<i class="dot"></i>' : '') + B('settings', 'gear', '설정') + '</div></nav>';
 }
 function navTab(v) {
   if (v === S.view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -3975,10 +3972,14 @@ function saveNewcomer(id) {
 function promote(id) {
   if (!needSynced()) return;
   var n = ncById(id);
-  var cls = n.배정반 && CLS_RE.test(n.배정반) ? n.배정반 : prompt('어느 반으로 올릴까요? (예: 1-2)', myClass());
-  if (!cls) return;
-  if (!confirm(n.이름 + ' 학생을 ' + cls + '반 명단에 올릴까요?')) return;
-  call('promoteNewcomer', { id: id, 반: cls }).then(function (s) { S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); });
+  var L = classNames(), pre = L.indexOf(n.배정반) >= 0 ? n.배정반 : '';
+  modal('<h2>학생 명단에 올리기</h2><p class="muted" style="margin:.2rem 0 0"><b>' + esc(n.이름) + '</b> 학생을 어느 반에 올릴까요?</p><label>반</label><select id="pm_cls"><option value="">반을 골라 주세요</option>' +
+    L.map(function (c) { return '<option value="' + esc(c) + '"' + (c === pre ? ' selected' : '') + '>' + (/통합$/.test(c) ? cLabel(c) : esc(c) + '반') + '</option>'; }).join('') +
+    '</select><button class="btn" style="margin-top:1rem" onclick="promoteGo(\'' + id + '\')">명단에 올리기</button>');
+}
+function promoteGo(id) {
+  var cls = $('pm_cls').value; if (!cls) { toast('반을 골라 주세요'); return; }
+  call('promoteNewcomer', { id: id, 반: cls }).then(function (s) { closeModal(); S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); }).catch(function () {});
 }
 
 /* ---------- 면담 기록 ---------- */
@@ -5000,7 +5001,7 @@ VIEWS.about = function () { return topbar('앱 소개') + aboutPage(false); };
 
 /* ---------- 공지 ---------- */
 VIEWS.notices = function () {
-  if (!S.params._data) { callLive('getNotices', {}, function (d) { S.params._data = d; render(); }); return topbar('공지사항') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getNotices', {}, function (d) { S.params._data = d; render(); }); return topbar('공지') + '<div class="empty load">불러오는 중…</div>'; }
   // 중요 공지는 맨 위에 고정, 그 안에서도 나머지도 최신 날짜부터 (같은 날이면 나중에 쓴 것 먼저)
   var rows = S.params._data.map(function (n, i) { return [n, i]; }).sort(function (a, b) {
     var x = a[0], y = b[0];
@@ -5023,7 +5024,7 @@ VIEWS.notices = function () {
   var html = !rows.length ? '<div class="empty">공지가 없어요</div>' :
     (fresh.length ? sec('안 읽은 공지', fresh.length) + '<div class="cols">' + fresh.map(card).join('') + '</div>' : '<div class="hint" style="margin-top:.9rem">새 공지를 모두 읽었어요. 꼼꼼히 챙겨 주셔서 고마워요.</div>') +
     (seen.length ? sec('읽은 공지', seen.length, ' g') + '<div class="cols">' + seen.map(card).join('') + '</div>' : '');
-  return topbar('공지사항') + (canWrite() ? '<button class="btn" style="margin-top:.8rem" onclick="noticeForm()">+ 공지 쓰기</button>' : '') + html;
+  return topbar('공지') + (canWrite() ? '<button class="btn" style="margin-top:.8rem" onclick="noticeForm()">+ 공지 쓰기</button>' : '') + html;
 };
 function noticeForm(id) {
   var n = id ? S.params._data.filter(function (x) { return x.ID === id; })[0] : { 날짜: todayStr(), 작성자: S.user };
@@ -5081,7 +5082,7 @@ VIEWS.reqPlan = function () { S.params.kind = '기안'; return VIEWS.requests(S.
 VIEWS.requests = function (p) {
   if (!p._data) {
     call('getRequests').then(function (d) { CACHE.requests = d; if (/^req|^requests$/.test(S.view)) { S.params._data = d; render(); } });
-    return topbar('접수함') + '<div class="empty load">불러오는 중…</div>';
+    return topbar('요청 · 건의') + '<div class="empty load">불러오는 중…</div>';
   }
   if (p.open) { var oid = p.open; p.open = ''; setTimeout(function () { reqView(oid); }, 0); }
   var k = p.kind || '', mine = !!p.mine, L = p._data.filter(function (r) { return (!k || r.종류 === k) && (!mine || r.작성자 === S.user); });
@@ -5096,7 +5097,7 @@ VIEWS.requests = function (p) {
       (r.공개 === '관리자만' ? ' · 🔒' : '') + (r.의견 ? ' · 의견 ' + String(r.의견).split('\n').length : '') + '</small></span>' + rqBadge(r.상태) + '</button>';
   }).join('');
   var W = function (kind) { var K = RQ_KIND[kind]; return '<button class="rq-w ' + K.cls + '" onclick="reqForm(\'\',\'' + kind + '\')"><span class="ib">' + ic(K.icon) + '</span><b>' + K.label + '</b></button>'; };
-  return topbar('접수함') +
+  return topbar('요청 · 건의') +
     '<div class="rq-ws">' + W('앱 수정') + W('건의') + W('기안') + '</div>' +
     '<div class="hint" style="margin-top:.45rem">앱이 불편한 점, 고등부에 바라는 점, 졸업여행 · 회식 같은 사역 계획을 올려 주세요. 관리자 선생님이 확인하고 답해요.</div>' +
     '<div class="chips">' + chips + '</div>' + (list || '<div class="empty">' + (mine ? '내가 쓴 접수가 없어요' : '아직 접수된 것이 없어요') + '</div>');
@@ -5154,7 +5155,7 @@ function reqView(id) {
     (isAdmin() ? '<div class="card rq-adm"><b>답하기 · 상태</b><div class="chips wrap" id="rq_st">' + RQ_ST.map(function (s) { return '<button class="chip ' + (s === (r.상태 || '접수') ? 'on' : '') + '" data-s="' + s + '" onclick="[].forEach.call(this.parentNode.children,function(c){c.classList.toggle(\'on\',c===this)},this)">' + s + '</button>'; }).join('') + '</div>' +
       '<textarea id="rq_ans" placeholder="답변 (쓴 선생님께 보여요)" style="min-height:4.5rem">' + esc(r.답변 || '') + '</textarea>' +
       '<button class="btn ok" style="margin-top:.5rem" onclick="replyReq(\'' + r.ID + '\')">답변 저장</button>' +
-      (plan && r.상태 === '승인' ? '<button class="btn light" style="margin-top:.5rem" onclick="rqToMinistry(\'' + r.ID + '\')">' + ic('calendar') + ' 사역 준비에 올리기</button>' : '') + '</div>' : '') +
+      (plan && r.상태 === '승인' ? '<button class="btn light" style="margin-top:.5rem" onclick="rqToMinistry(\'' + r.ID + '\')">' + ic('calendar') + ' 일정에 올리기</button>' : '') + '</div>' : '') +
     '<h3 class="mg-h" style="margin-top:.8rem">의견 ' + (ops ? String(r.의견).split('\n').filter(Boolean).length : '') + '</h3><div class="memo">' + (ops || '<p class="muted" style="margin:0">아직 의견이 없어요</p>') + '</div>' +
     '<div class="rq-cm"><input id="rq_cm" placeholder="의견 남기기" onkeydown="if(event.key===\'Enter\')commentReq(\'' + r.ID + '\')"><button class="btn small" onclick="commentReq(\'' + r.ID + '\')">남기기</button></div>' +
     '<div class="row" style="margin-top:.7rem">' + (plan ? '<button class="btn light small" onclick="rqCopy(\'' + r.ID + '\')">' + ic('share') + ' 기안문 복사</button>' : '') +
@@ -5187,21 +5188,21 @@ function rqText(r) {
 function rqCopy(id) { copyText(rqText(rqById(id)), '기안문을 복사했어요. 단톡방에 붙여 넣을 수 있어요'); }
 function rqToMinistry(id) {
   var r = rqById(id), mo = (String(r.행사일 || '').match(/\d{4}-\d{2}/) || [todayStr().slice(0, 7)])[0];
-  if (!confirm('"' + r.제목 + '" 을(를) 사역 준비에 올릴까요?\n(' + mo.replace('-', '년 ') + '월 · 담당 ' + r.작성자 + ')')) return;
+  if (!confirm('"' + r.제목 + '" 을(를) 일정에 올릴까요?\n(' + mo.replace('-', '년 ') + '월 · 담당 ' + r.작성자 + ')')) return;
   var dd = (String(r.행사일 || '').match(/\d{4}-\d{2}-\d{2}/) || [''])[0];
   var o = { ID: newId('M'), 사역명: r.제목, 시기: mo, 날짜: dd, 담당: r.작성자, 진행상태: '준비전', 메모: '기안에서 옮김' + (r.장소 ? ' · ' + r.장소 : '') + (r.예산 ? ' · 예산 ' + Number(r.예산).toLocaleString() + '원' : '') };
   if (CACHE.ministry) CACHE.ministry.push(o);
-  enqueue('saveMinistry', o); toast('사역 준비에 올렸어요');
+  enqueue('saveMinistry', o); toast('일정에 올렸어요');
 }
 
 /* ---------- 사역 준비 ---------- */
 var MIN_ST = ['준비전', '준비중', '완료'];
 VIEWS.ministry = function (p) {
-  if (!S.params._data) { callLive('getMinistry', {}, function (d) { S.params._data = d; render(); }); return topbar('일정 · 사역 준비') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { callLive('getMinistry', {}, function (d) { S.params._data = d; render(); }); return topbar('일정') + '<div class="empty load">불러오는 중…</div>'; }
   var t = p.t || '달력', book = S.boot.ministryBookUrl;
-  var tools = '<div class="row noprint" style="margin-top:.6rem"><button class="btn" onclick="ministryForm()">+ 일정 · 사역 추가</button>' +
+  var tools = '<div class="row noprint" style="margin-top:.6rem"><button class="btn" onclick="ministryForm()">+ 일정 추가</button>' +
     (book ? '<a class="btn light" href="' + esc(book) + '" target="_blank">사역준비 시트 열기</a>' : '') + '</div>';
-  return topbar('일정 · 사역 준비') + ptabs('t', [['달력', '달력'], ['목록', '목록', S.params._data.length]], t) +
+  return topbar('일정') + ptabs('t', [['달력', '달력'], ['목록', '목록', S.params._data.length]], t) +
     (t === '목록' ? minList() : minCal(p)) + tools +
     '<p class="muted" style="font-size:.8rem;margin-top:.6rem">사역마다 <b>사역준비 구글시트</b>에 탭을 만들어 준비할 일 · 예산 · 명단을 함께 정리해요. 링크만 있으면 로그인 없이 같이 편집할 수 있어요.</p>';
 };
@@ -5297,12 +5298,59 @@ function makeSheet(id) {
     render(); toast('탭을 만들었어요');
   });
 }
+/* 일정에서 만든 출석 날: 선생님(교사모임 '한 번' · 구성 관리만) · 학생(특별출석). ID에 일정 ID를 넣어 이어 둠 */
+function minLinks(mid) {
+  var on = function (pre) { return function (x) { return String(x.ID || '').indexOf(pre + mid + '_') === 0; }; };
+  return { t: ((CACHE.tatt || {})['교사모임'] || []).filter(on('TM_')), s: ((S.boot && S.boot.attDays) || []).filter(on('SA_')) };
+}
+function minAttBox(m) {
+  if (!canWrite()) return '';
+  var L = m.ID ? minLinks(m.ID) : { t: [], s: [] };
+  var box = function (k, on, title, desc, off) { return '<label class="perm' + (on ? ' on' : '') + '" style="margin-top:.4rem!important"><input type="checkbox" id="' + k + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>' + title + '</b><small>' + desc + '</small></span></label>'; };
+  return '<label>이날 출석도 받나요?</label>' + (canAdm() && CACHE.tatt ? box('m_at', L.t.length, '선생님 출석도 받기', '교사 출석에 이날 칸이 생겨요') : '') +
+    box('m_as', L.s.length, '학생 출석도 받기', '출석 체크에 이날이 생겨요 (주일은 원래 있어요)', L.s.some(function (x) { return !isAdmin() && x.만든이 !== S.user; }));
+}
+/** 무엇을 새로 만들고 지울지. 못 하면 { err } */
+function minAttPlan(o, old) {
+  var L = minLinks(o.ID), oldD = old ? minDays(old) : [], days = minDays(o), yr = viewYear(), R = { add: [], del: [], name: [] }, err = '';
+  [['m_at', 't'], ['m_as', 's']].forEach(function (z) {
+    var el = $(z[0]); if (!el || el.disabled) return;   // 다른 선생님이 만든 출석 날은 그대로 둠
+    var cur = L[z[1]], want = el.checked, ok = days.filter(function (d) { return d.slice(0, 4) === yr && (z[1] === 't' || parseD(d).getDay()); });
+    if (want && !days.length) { err = '출석을 받으려면 날짜를 넣어 주세요'; return; }
+    if (want && !cur.length && !ok.length) { err = days.some(function (d) { return d.slice(0, 4) === yr; }) ? '주일은 원래 학생 출석을 받는 날이라 체크하지 않아도 돼요' : '출석은 보고 있는 ' + yr + '년 날짜만 받을 수 있어요. 연도를 바꾼 뒤 넣어 주세요'; return; }
+    var dayOf = function (x) { return x.날짜; }, have = cur.map(dayOf), all = z[1] === 't' ? ((CACHE.tatt || {})['교사모임'] || []).filter(function (x) { return x.반복 === '한 번' && x.이름 === o.사역명; }).map(dayOf) : attDays().map(dayOf);
+    cur.forEach(function (x) { if (!want || ok.indexOf(x.날짜) < 0) R.del.push([z[1], x]); else if (x.이름 !== o.사역명) R.name.push([z[1], x]); });
+    if (want) ok.forEach(function (d) { if (have.indexOf(d) < 0 && all.indexOf(d) < 0 && (!cur.length || oldD.indexOf(d) < 0)) R.add.push([z[1], d]); });   // 따로 지운 날은 다시 만들지 않음
+  });
+  if (err) R.err = err;
+  return R;
+}
+function minAttAsk(del, head) {
+  if (!del.length) return true;
+  var f = function (k) { return del.filter(function (x) { return x[0] === k; }).map(function (x) { return shortD(x[1].날짜); }).join(', '); }, t = f('t'), s = f('s');
+  return confirm(head + '\n' + (t ? '· 선생님 출석: ' + t + '\n' : '') + (s ? '· 학생 출석: ' + s + ' (그날 넣은 학생 출석도 함께 지워져요)\n' : ''));
+}
+function minAttRun(R, o) {
+  var tl = (CACHE.tatt || {})['교사모임'] || [], sl = S.boot.attDays = S.boot.attDays || [];
+  R.del.forEach(function (x) { removeLocal(x[0] === 't' ? tl : sl, x[1].ID); if (x[0] === 's') delete ATT[x[1].날짜]; enqueue('deleteTabRow', { tab: x[0] === 't' ? '교사모임' : '특별출석', id: x[1].ID }); });
+  R.name.forEach(function (x) { x[1].이름 = o.사역명; enqueue('saveTabRow', { tab: x[0] === 't' ? '교사모임' : '특별출석', row: { ID: x[1].ID, 이름: o.사역명, 날짜: x[1].날짜 } }); });
+  R.add.forEach(function (x) {
+    var row = { ID: (x[0] === 't' ? 'TM_' : 'SA_') + o.ID + '_' + x[1].replace(/-/g, ''), 이름: o.사역명, 날짜: x[1] }, loc = {};
+    if (x[0] === 't') { row.반복 = '한 번'; row.요일 = WD[parseD(x[1]).getDay()]; row.순서 = '50'; }
+    for (var k in row) loc[k] = row[k]; if (x[0] === 's') loc.만든이 = S.user;
+    (x[0] === 't' ? tl : sl).push(loc); enqueue('saveTabRow', { tab: x[0] === 't' ? '교사모임' : '특별출석', row: row });
+  });
+}
 function ministryForm(id, day) {
+  if (canAdm() && !CACHE.tatt && !S._tattTry) {   // 이미 만든 선생님 출석 날을 알아야 하므로 먼저 받음
+    S._tattTry = 1; call('getTab', { tabs: ['교사모임', '교사출석'] }).then(function (d) { CACHE.tatt = d; }).catch(function () {}).then(function () { if (S.view === 'ministry') ministryForm(id, day); S._tattTry = 0; }); return;
+  }
   var m = id ? minById(id) : { 날짜: day || '', 시기: (day || todayStr()).slice(0, 7), 진행상태: '준비전' };
-  modal('<h2>' + (id ? '일정 · 사역 고치기' : '일정 · 사역 추가') + '</h2><label>이름</label><input id="m_n" value="' + esc(m.사역명 || '') + '" placeholder="예) 여름수련회, 교사 기도회">' +
+  modal('<h2>' + (id ? '일정 고치기' : '일정 추가') + '</h2><label>이름</label><input id="m_n" value="' + esc(m.사역명 || '') + '" placeholder="예) 여름수련회, 교사 기도회">' +
     '<div class="row"><div><label>날짜 (달력에 나와요)</label><input id="m_d" type="date" value="' + esc(m.날짜 || '') + '" onchange="if(this.value)$(\'m_s\').value=this.value.slice(0,7)"></div>' +
     '<div><label>끝나는 날 (여러 날일 때)</label><input id="m_e" type="date" value="' + esc(m.끝날 || '') + '"></div></div>' +
     '<label>날짜가 아직 안 정해졌으면: 몇 월쯤</label><input id="m_s" type="month" value="' + esc(m.시기 || '') + '">' +
+    minAttBox(m) +
     '<label>담당</label><input id="m_w" value="' + esc(m.담당 || '') + '">' +
     '<label>준비 시트 링크 <span class="muted">(비워두면 [탭 만들기]로 자동 생성)</span></label><input id="m_l" value="' + esc(m.구글시트링크 || '') + '" placeholder="https://docs.google.com/...">' +
     '<label>메모 (장소 · 시간 · 준비물 등)</label><textarea id="m_m">' + esc(m.메모 || '') + '</textarea>' +
@@ -5318,15 +5366,21 @@ function saveMin(id) {
   if (o.끝날 === o.날짜) o.끝날 = '';
   if (o.날짜) o.시기 = o.날짜.slice(0, 7);
   if (!o.ID) o.ID = newId('M');
+  var plan = minAttPlan(o, id ? minById(id) : null);
+  if (plan.err) { toast(plan.err, 4000); return; }
+  if (!minAttAsk(plan.del, '이 출석 날을 지울까요?')) return;
   if (S.params._data) upsertLocal(S.params._data, o);
-  enqueue('saveMinistry', o);
+  enqueue('saveMinistry', o); minAttRun(plan, o);
   if (o.날짜) { S.params.m = o.날짜.slice(0, 7); S.params.d = o.날짜; }
-  closeModal(); render(); toast('저장했어요');
+  closeModal(); render(); toast(plan.add.length ? '저장했어요. 출석 받는 날도 만들었어요' : '저장했어요');
 }
-function delMin(id) { if (!confirm('이 사역을 삭제할까요?')) return; removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
+function delMin(id) {
+  var L = minLinks(id), del = (canAdm() ? L.t : []).map(function (x) { return ['t', x]; }).concat(L.s.filter(function (x) { return isAdmin() || x.만든이 === S.user; }).map(function (x) { return ['s', x]; }));
+  if (!(del.length ? minAttAsk(del, '이 일정을 삭제할까요? 함께 만든 출석 날도 지워져요.') : confirm('이 일정을 삭제할까요?'))) return;
+  minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261224103405';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261224104456';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

@@ -1561,7 +1561,7 @@ function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
    읽기 요청만 먼저 window.EDGE_API(기억해 둔 답)에 묻고, 조금이라도 이상하면 바로 원래 길(APP_API = Apps Script)로 다시 묻는다.
    저장 · 번호 로그인은 늘 원래 길. 저장한 뒤에는 /bump 로 '기억을 버리라'고 알린다.
    끄기: config.js 의 EDGE_API 를 비움(edge.ps1 -Off) · 이 기기만: 설정 → 속도 기록 */
-var EDGE_READ = /^(start|boot|prefetch|get(Attendance|AttendanceRange|Stats|Student|Newcomers|Notes|Notices|Ministry|Teachers|Grace|StuApp|Report|Directory|Requests|Tab)|stu(Boot|Bulletin|People|Me|Grace))$/;
+var EDGE_READ = /^(start|boot|prefetch|get(Attendance|AttendanceRange|Stats|Student|Newcomers|Notes|Notices|Ministry|Teachers|Grace|StuApp|Report|Directory|Requests|Tab|StuCheck|FinPrev)|stu(Boot|Bulletin|People|Me|Grace))$/;
 var EDGE_KEEP = /^(get|boot|prefetch|start|ai|geo|loginInfo|stu(Boot|Bulletin|People|Me|Grace)$)/;   // 자료를 바꾸지 않는 요청
 var EDGE = { hold: 0, soft: 0, t: null }, EDGE_HEAD_MS = 2500, EDGE_SLOW_MS = 6000;
 function edgeRest() { return store('hs_edge_rest') || { t: 0, n: 0 }; }
@@ -1651,6 +1651,7 @@ var WRITE_RE = /^(save|delete|add|create|promote|assign|bulk|fill|reply|comment|
 function call(action, payload, quiet, onChk) {
   // 전체 보기(보기 전용)로 들어온 분: 고치는 요청은 보내지 않음
   if (S.viewOnly && (WRITE_RE.test(action) || action === 'batch')) { if (quiet !== 'silent') toast('보기 전용이에요. 고치기는 할 수 없어요'); return Promise.reject({ error: 'view' }); }
+  if (WRITE_RE.test(action) || action === 'batch') S._wseq = (S._wseq || 0) + 1;
   if (!quiet) loading(true);
   var t0 = Date.now(), kb = 0, wantV = !!(payload && '_v' in payload);
   return new Promise(function (resolve, reject) {
@@ -1990,6 +1991,52 @@ function undoNow() {
     render(); saveSnapSoon();
   }).catch(function () { OUT.undo = 1; again(6000); });
 }
+/* 다른 선생님이 바꾼 명단 · 반 · 담임을 앱을 다시 열지 않아도 맞춤: 화면을 옮길 때 · 앱으로 돌아올 때(2분에 한 번), 켜 둔 동안(3분에 한 번).
+   바뀐 게 없으면 서버는 '같음'만 보냄. 쓰는 중이거나 저장이 남아 있으면 다음에 */
+function baseBusy() {
+  var a = document.activeElement;
+  return OUT.q.length || OUT.busy || S.dirty || !!$('modal').innerHTML || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+/** 화면에 저장 안 한 글이 있나 (처음 값과 달라진 칸) */
+function typedIn() {
+  return [].some.call($('app').querySelectorAll('input,textarea,select'), function (e) {
+    if (e.type === 'checkbox' || e.type === 'radio') return e.checked !== e.defaultChecked;
+    if (e.tagName === 'SELECT') return false;
+    return e.value !== e.defaultValue;
+  });
+}
+function baseQuiet(gap) {
+  if (!S.user || !S.boot || S.boot.student || !S.auth || S._snapOpen || baseBusy()) return;
+  if (S._bFor !== S.user + S.boot.year) { S._bFor = S.user + S.boot.year; S._bAt = Date.now(); S._bv = ''; return; }   // 막 들어옴
+  if (Date.now() - S._bAt < gap) return;
+  S._bAt = Date.now(); var f = S._bFor, w = S._wseq || 0;
+  call('boot', { q: 1, _v: S._bv, _fresh: 1 }, 'silent').then(function (r) {
+    if (r.same || !S.boot || S._bFor !== f || S.user + S.boot.year !== f || r.data.year !== S.boot.year) return;
+    if (baseBusy() || w !== (S._wseq || 0)) { S._bAt = Date.now() - 90e3; return; }   // 그사이 고치는 중 → 30초 뒤부터 다시
+    S._bv = r.ver; if (JSON.stringify(r.data) === JSON.stringify(S.boot)) return;
+    S.boot = r.data; saveSnapSoon();
+    if (S.view !== 'admSettings' && S.view !== 'admStuApp' && !typedIn()) render();
+  }).catch(function () {});
+}
+setInterval(function () { if (document.visibilityState !== 'visible') return; baseQuiet(170e3); if (S.view === 'attend' && S.user) stuChk(60e3); }, 60e3);
+/* 학생이 앱으로 한 출석 체크 (그날 · 표시만) */
+var SCHK = {};
+function stuChk(gap) {
+  var a = S.att, d = a && a.date; if (!d || isFutureDay(d)) return;
+  var k = S.boot.year + d, o = SCHK[k] = SCHK[k] || { t: 0, L: [] }; if (Date.now() - o.t < gap) return;
+  o.t = Date.now();
+  call('getStuCheck', { date: d, _fresh: 1 }, 'silent').then(function (L) {
+    if (!Array.isArray(L) || JSON.stringify(L) === JSON.stringify(o.L)) return;
+    o.L = L; if (S.view === 'attend' && S.att && S.att.date === d) render();
+  }).catch(function () {});
+}
+function chkOf(d) { var m = {}; ((SCHK[S.boot.year + d] || {}).L || []).forEach(function (r) { m[r.학생ID] = r.시각 || '체크'; }); return m; }
+function chkFill() {
+  if (attFutureBlock()) return;
+  var a = S.att, m = chkOf(a.date);
+  students().forEach(function (s) { if (s.반 === a.cls && m[s.ID] && a.marks[s.ID] !== '출석') { a.marks[s.ID] = '출석'; (a.mine = a.mine || {})[s.ID] = 1; a.touched[a.cls] = 1; S.dirty = true; } });
+  render();
+}
 function loadOut() { OUT.q = (outKey() && store(outKey())) || []; OUT.fail = (failKey() && store(failKey())) || []; OUT.err = 0; OUT.hard = 0; OUT.undo = 0; syncBadge(); if (OUT.q.length) scheduleFlush(500); }
 function newId(prefix) { return prefix + 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function enqueue(action, p) {
@@ -2060,6 +2107,7 @@ function go(view, params, noPush) {
   render();
   window.scrollTo(0, 0);
   if (quick) refreshQuiet(view, spec);
+  baseQuiet(120e3);
 }
 function back() { var h = S.history.pop() || { view: 'home', params: {} }; go(h.view, h.params, true); }
 function topbar(title, extra) {
@@ -3595,6 +3643,7 @@ VIEWS.attend = function () {
   if (!a.loaded && ATT[a.date]) { applyAtt(ATT[a.date]); refreshAtt(a.date); }
   if (!a.loaded) { loadAttendance(); return topbar('출석 체크') + datebar + '<div class="empty load">불러오는 중…</div>'; }
 
+  stuChk(60e3); var chk = chkOf(a.date);
   // 담임이 아니면 반부터 고르기
   if (!a.cls) {
     var pick = classNames().map(function (c) {
@@ -3615,17 +3664,19 @@ VIEWS.attend = function () {
   var rows = list.map(function (s) {
     var on = a.marks[s.ID] === '출석', r = a.reasons[s.ID] || '';
     var sub = r || (s.상태 !== '재적' ? s.상태 : '') || (cInfo(s.반).통합 && s.성별 ? s.성별 : '');
+    if (chk[s.ID]) sub = '앱 체크 ' + chk[s.ID] + (sub ? ' · ' + sub : '');
     return '<div class="stu ' + (on ? 'p' : '') + '"><button class="tg" onclick="mark(\'' + s.ID + '\')"><span class="ck">' + ic('tick') + '</span><b>' + esc(s.이름) + '</b><small>' + esc(sub) + '</small><span class="st">' + (on ? '출석' : '결석') + '</span></button>' +
       ((nb[s.ID] || []).length ? '<button class="memo nt" onclick="noteModal(\'' + s.ID + '\')">면담</button>' : '') +
       '<button class="memo" onclick="reasonSheet(\'' + s.ID + '\')">메모</button></div>';
   }).join('') || '<div class="empty">이 반에 학생이 없어요</div>';
   var nP = list.filter(function (s) { return a.marks[s.ID] === '출석'; }).length;
 
-  var fu = isFutureDay(a.date);
+  var fu = isFutureDay(a.date), nc = list.filter(function (s) { return chk[s.ID] && a.marks[s.ID] !== '출석'; }).length;
   return topbar(a.cls + '반 출석') + datebar +
     '<div class="chips">' + chips + '</div>' +
     (fu ? '<div class="hint warm" style="margin:0 0 .6rem">' + ic('calendar') + '<span><b>' + fmtD(a.date) + '</b>은 아직 오지 않은 ' + (xd ? '날' : '주일') + '이에요.<br>그날 친구들을 만나고 체크해 주세요. 지금은 명단만 볼 수 있어요.</span></div>'
       : '<p class="muted" style="margin:0 0 .3rem">이름을 누르면 <b class="g">출석</b>, 한 번 더 누르면 결석으로 바뀝니다.</p>') +
+    (nc && !fu ? '<div class="hint" style="display:flex;align-items:center;gap:.5rem;margin:0 0 .4rem"><span style="flex:1">학생 앱으로 체크한 <b>' + nc + '명</b>이 아직 출석이 아니에요</span><button class="btn small" style="width:auto;flex:none" onclick="chkFill()">출석으로</button></div>' : '') +
     '<div class="stulist">' + rows + '</div>' +
     '<div class="row" style="margin-top:.6rem"><button class="btn light small" onclick="allPresent()">모두 출석</button>' +
     '<button class="btn light small" onclick="S.att.showAll=!S.att.showAll;render()">' + (a.showAll ? '재적만 보기' : '장결·타교회 (' + hiddenCnt + ')') + '</button>' +
@@ -3899,10 +3950,24 @@ function saveStudent(id) {
   ['이름', '반', '상태', '성별', '연락처', '학교', '생년월일', '양음력', '보호자', '보호자연락처', '특이사항'].forEach(function (k) { o[k] = $('f_' + k).value.trim(); });
   if (!o.이름) { toast('이름을 써 주세요'); return; }
   if (!o.ID) { o.ID = newId('S' + (S.boot.year !== (S.boot.years || [])[0] ? S.boot.year.slice(2) + '-' : '')); o.등록일 = todayStr(); }
+  var was = (id && stuById(id) || {}).이름;
   var saved = upsertLocal(S.boot.students, o);
+  if (was && was !== o.이름) renameLocal(was, o.이름);
   if (S.params._data && S.params._data.student) S.params._data.student = saved;
   enqueue('saveStudent', o);
   closeModal(); render(); toast('저장했어요');
+}
+
+/** 학생 이름을 고치면 기기에 받아 둔 찬양팀 · 임역원 · 기도 순서에서도 (시트는 서버 renameStudent_ 가). 다음에 열 때 시트와 다시 맞춤 */
+function renameLocal(a, b) {
+  if (S.boot.students.some(function (s) { return s.이름 === a; }) || S.boot.teachers.some(function (t) { return t.이름 === a; })) return;
+  var F = ['이름', '1주', '2주', '3주', '4주', '5주', '인도', '기도자', '봉헌', '기록자'], re = new RegExp('(^|[,，、/\\s])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[,，、/\\s])', 'g');
+  ['worship', 'officers', 'prayer', 'bulletin'].forEach(function (k) {
+    var d = CACHE[k]; if (!d) return; delete CACHEV[k];
+    (Array.isArray(d) ? [d] : Object.keys(d).map(function (t) { return d[t]; })).forEach(function (L) {
+      (Array.isArray(L) ? L : []).forEach(function (r) { F.forEach(function (f) { if (typeof r[f] === 'string' && r[f].indexOf(a) >= 0) r[f] = r[f].replace(re, function (m, p) { return p + b; }); }); });
+    });
+  });
 }
 
 /* ---------- 새신자 ---------- */
@@ -5380,7 +5445,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261224105246';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261224115939';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5528,7 +5593,7 @@ function onVisible() {
   var away = UPD.hiddenAt ? Date.now() - UPD.hiddenAt : 0;
   UPD.hiddenAt = 0;
   if (away > STALE_MS || Date.now() - UPD.openedAt > 12 * 36e5) { safeReload('stale'); return; }
-  checkVersion();
+  checkVersion(); baseQuiet(60e3); if (S.view === 'attend' && S.user) stuChk(20e3);
   if (SWREG) { try { SWREG.update(); } catch (e) {} }
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') UPD.hiddenAt = Date.now(); else onVisible(); });
@@ -6179,7 +6244,7 @@ function snum(v) { v = String(v == null ? '' : v).trim(); return (/^[-−]/.test
 function finCarry(d, g) { return (d['회계이월'] || []).reduce(function (a, r) { return a + (!g || r.재원 === g ? snum(r.금액) : 0); }, 0); }
 function finCarryForm() {
   if (!canFinEdit()) { toast('보기만 할 수 있어요'); return; }
-  call('getFinPrev').then(function (pv) {
+  call('getFinPrev', { _fresh: 1 }).then(function (pv) {
     if (S.view !== 'finance' || !S.params._data) return;
     var d = S.params._data, G = pv.G || null, set = {}; (d['회계이월'] || []).forEach(function (r) { set[r.재원] = r; });
     FF.prev = G;

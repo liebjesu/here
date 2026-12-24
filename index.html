@@ -1786,7 +1786,7 @@ function lastSundayOf(y) { var d = parseD(y + '-12-31'); d.setDate(d.getDate() -
 function attSunday() { var t = todayStr(), wd = parseD(t).getDay(), n = wd >= 5 ? addDays(t, 7 - wd) : lastSunday(); return n.slice(0, 4) === t.slice(0, 4) ? n : lastSunday(); }
 /** past: 보고서처럼 지난 주일이 기본인 곳 */
 function yearSunday(past) { var y = viewYear(), ty = todayStr().slice(0, 4); return y === ty ? (past ? lastSunday() : attSunday()) : y > ty ? firstSundayOf(y) : lastSundayOf(y); }
-function isFutureDay(d) { return d > todayStr(); }
+function isFutureDay(d) { return d.slice(0, 10) > todayStr(); }
 function addDays(s, n) { var d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); }
 function tel(n) { return String(n || '').replace(/[^0-9]/g, ''); }
 /* 부르는 이름: 교역자는 직분으로 (이한빈 목사님), 그 밖의 선생님은 친근하게 '쌤' */
@@ -2318,6 +2318,7 @@ VIEWS.admin = function () {
     '</div><h3 class="mg-h">앱 운영</h3><div class="tiles">' +
     item('calendar', 't-lilac', '연도 관리', '연도별 시트, 새 연도 시작하기', 'admYears') +
     item('sliders', 't-peach', '앱 설정', '부서명, 인사말, 교사 단톡방 링크', 'admSettings') +
+    item('layers', 't-lime', '선택 항목', '새신자 교육 주수, 학생 상태, 면담 종류, 회계 항목', 'admOpts') +
     item('student', 't-sky', '학생 앱 (테스트)', '학생 비밀번호 · 교회 위치 · 학생 출석 기록', 'admStuApp') +
     item('sheet', 't-lime', '시트 반영 기록', '언제 · 누가 · 몇 건 구글시트에 저장했는지', 'admSync') +
     item('shield', 't-blue', '보안 · 접속 기록', '누가 언제 들어왔는지, 모든 기기 다시 로그인', 'admSecurity') +
@@ -2895,9 +2896,10 @@ VIEWS.admStudents = function (p) {
     var changed = (c.반 !== undefined && c.반 !== s.반) || (c.상태 !== undefined && c.상태 !== s.상태);
     return '<div class="list-item" style="' + (changed ? 'border-color:var(--warn-c);background:var(--warn-soft)' : '') + '"><span class="grow"><b>' + esc(s.이름) + '</b>' + (s.성별 ? ' <span class="badge">' + esc(s.성별) + '</span>' : '') + '<br><span class="muted">' + esc(s.학교 || '') + '</span></span>' +
       '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'반\',this.value)"><option value="">(없음)</option>' + cls.map(function (x) { return '<option value="' + esc(x) + '" ' + (x === v반 ? 'selected' : '') + '>' + (/통합$/.test(x) ? cLabel(x) : esc(x)) + '</option>'; }).join('') + '</select>' +
-      '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'상태\',this.value)">' + ['재적', '장결', '타교회', '졸업'].map(function (x) { return '<option ' + (x === v상태 ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>';
+      '<select style="width:auto" onchange="chStu(\'' + s.ID + '\',\'상태\',this.value)">' + optWith('학생상태', v상태).map(function (x) { return '<option ' + (x === v상태 ? 'selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>';
   }).join('') || '<div class="empty">학생이 없어요</div>';
   var n = Object.keys(p.ch).length;
+  rows = (canAdm() ? '<div style="margin:.3rem 0;text-align:right">' + optBtn('학생상태') + '</div>' : '') + rows;
   return topbar('학생 반 배정') + '<div class="chips">' + chips + '</div>' +
     '<div class="row"><button class="btn light small" onclick="studentForm(null,\'' + (cls.indexOf(f) >= 0 ? f : '') + '\')">+ 새 학생 (예: 새 고1)</button></div>' +
     '<div class="cols">' + rows + '</div>' +
@@ -2947,6 +2949,62 @@ function saveSettings() {
   call('saveSettings', o).then(function () { S.boot.title = o.부서명; S.boot.chatLink = o.단체톡링크; S.boot.greeting = o.인사말; toast('저장했어요'); });
 }
 
+/* ---- 고를 수 있는 항목: 새신자 교육 주수 · 학생 상태 · 면담 종류 · 회계 재원/결제/영수증 (서버 OPT_DEF 와 같게) ----
+   그 화면에서도(optBtn), 구성 관리 → 선택 항목에서도 고침 */
+var OPT_DEF = { '새신자교육주': 4, '학생상태': ['재적', '장결', '타교회', '졸업'], '면담종류': ['심방', '전화', '카톡/문자', '상담', '기타'],
+  '회계재원': ['예산', '후원금', '비예산'], '회계결제': ['현금', '카드', '계좌이체', '기타'], '회계영수증': ['있음', '없음', '제출 예정', '해당 없음'] };
+var OPT_LOCK = { '학생상태': ['재적', '장결', '타교회', '졸업'], '회계재원': ['예산'] };
+var OPT_T = {
+  '새신자교육주': ['새신자 교육 주수', '새신자 교육을 몇 주 동안 하나요?'],
+  '학생상태': ['학생 상태', '더한 상태(예: 휴학, 유학)의 학생은 장결처럼 출석 명단에서 빠져요. 새해 명단으로는 그대로 이어져요.'],
+  '면담종류': ['면담 종류', '면담을 기록할 때 고르는 종류예요.'],
+  '회계재원': ['회계 재원', '예산 집행률은 재원이 \'예산\'인 지출만 세요. 기록이 있는 재원은 빼도 합계에 계속 나와요.'],
+  '회계결제': ['회계 결제 방법', '회계 기록에서 고르는 결제 방법이에요.'],
+  '회계영수증': ['회계 영수증 종류', '회계 기록에서 고르는 영수증 상태예요.']
+};
+function opt(k) { var v = ((S.boot || {}).opts || {})[k]; return v === undefined ? OPT_DEF[k] : v; }
+/** 지금 적힌 값이 목록에 없어도 (항목을 뺀 뒤의 옛 기록) 사라지지 않게 함께 */
+function optWith(k, cur) { var L = opt(k).slice(); if (cur && L.indexOf(cur) < 0) L.push(cur); return L; }
+function optCan(k) { return /^회계/.test(k) ? canFinEdit() : canAdm(); }
+function optBtn(k, label) { return optCan(k) ? '<button class="btn light small" style="width:auto" onclick="optForm(\'' + k + '\')">' + ic('pen') + ' ' + (label || OPT_T[k][0] + ' 고치기') + '</button>' : ''; }
+function optWeeks(n) { var m = opt('새신자교육주'); for (var i = m + 1; i <= 12; i++) if (n && n[i + '주차']) m = i; var L = []; for (var j = 1; j <= m; j++) L.push(j + '주차'); return L; }
+var OF = {};
+function optForm(k) { if (!optCan(k)) { toast('보기만 할 수 있어요'); return; } var v = opt(k); OF = { k: k, v: Array.isArray(v) ? v.slice() : v }; optDraw(); }
+function optDraw() {
+  var k = OF.k, T = OPT_T[k], body;
+  if (k === '새신자교육주') {
+    var o = ''; for (var i = 1; i <= 12; i++) o += '<option value="' + i + '"' + (i === OF.v ? ' selected' : '') + '>' + i + '주</option>';
+    body = '<label>주수</label><select id="of_n" onchange="OF.v=+this.value">' + o + '</select><p class="muted" style="margin:.4rem 0 0;font-size:.8rem">줄여도 이미 체크한 주차는 지워지지 않아요.</p>';
+  } else {
+    var lock = OPT_LOCK[k] || [];
+    body = '<div style="margin-top:.6rem">' + OF.v.map(function (x, i) {
+      return '<div class="list-item"><span class="grow"><b>' + esc(x) + '</b></span>' + (lock.indexOf(x) >= 0 ? '<span class="muted" style="font-size:.8rem">기본</span>' : '<button class="btn light small" style="width:auto" onclick="optDel(' + i + ')">빼기</button>') + '</div>';
+    }).join('') + '</div><label>더하기</label><div class="row"><input id="of_x" maxlength="12" placeholder="새 항목 이름" onkeydown="if(event.key===\'Enter\')optAdd()"><button class="btn light small" style="flex:0 0 auto" onclick="optAdd()">더하기</button></div>' +
+      '<p class="muted" style="margin:.4rem 0 0;font-size:.8rem">빼도 이미 적은 기록은 그대로 남아요.</p>';
+  }
+  modal('<h2>' + T[0] + '</h2><p class="muted" style="margin:.2rem 0 0">' + T[1] + '</p>' + body + '<button class="btn" style="margin-top:1rem" onclick="saveOpt()">저장</button>');
+}
+function optAdd() {
+  var x = ($('of_x').value || '').trim(); if (!x) { toast('이름을 써 주세요'); return false; }
+  if (/[,，"'<>\\&=]/.test(x)) { toast('쉼표나 따옴표 같은 기호는 쓸 수 없어요'); return false; }
+  if (OF.v.indexOf(x) >= 0) { toast('이미 있어요'); return false; }
+  OF.v.push(x); optDraw(); return true;
+}
+function optDel(i) { if (OF.v.length < 2) { toast('하나는 남겨 주세요'); return; } OF.v.splice(i, 1); optDraw(); }
+function saveOpt() {
+  if ($('of_x') && $('of_x').value.trim() && !optAdd()) return;   // 써 놓고 [더하기]를 안 누른 것도 함께
+  var k = OF.k;
+  call('saveOpts', { k: k, v: OF.v }).then(function (o) { S.boot.opts = o; saveSnapSoon(); closeModal(); render(); toast('저장했어요'); }).catch(function () {});
+}
+VIEWS.admOpts = function () {
+  var row = function (k) {
+    var v = opt(k); return '<div class="card"><div style="display:flex;gap:.5rem;align-items:center"><h3 style="flex:1;margin:0">' + OPT_T[k][0] + '</h3>' + optBtn(k, '고치기') + '</div><p style="margin:.4rem 0 0">' + (Array.isArray(v) ? v.map(function (x) { return '<span class="badge">' + esc(x) + '</span>'; }).join(' ') : v + '주') + '</p></div>';
+  };
+  return topbar('선택 항목') + '<div class="hint" style="margin-top:.7rem">화면에서 고르는 항목들이에요. 여기서 정하면 새해에도 이어져요.</div>' +
+    '<div class="cols">' + Object.keys(OPT_T).map(row).join('') +
+    '<div class="card"><div style="display:flex;gap:.5rem;align-items:center"><h3 style="flex:1;margin:0">총회 제정주일</h3><button class="btn light small" style="width:auto" onclick="go(\'churchyear\')">교회력에서 고치기</button></div><p class="muted" style="margin:.4rem 0 0">해마다 총회가 발표하는 날을 넣어요.</p></div></div>';
+};
+
 /* ---- 연도 관리 ---- */
 VIEWS.admYears = function () {
   if (!S.params._data) { call('getYears').then(function (d) { S.params._data = d; render(); }); return topbar('연도 관리') + '<div class="empty load">불러오는 중…</div>'; }
@@ -2959,7 +3017,7 @@ VIEWS.admYears = function () {
   var early = todayStr() < (+next - 1) + '-10-01';   // 너무 일찍 만들지 않게: 그 전해 10월부터
   var create = isSuper() && early ? '<p class="muted">' + next + '년 시트는 ' + (+next - 1) + '년 10월부터 여기서 만들 수 있어요.</p>' : isSuper()
     ? '<div class="card" style="background:var(--p-lilac);border-color:#ddd3ff"><h3>' + next + '년 새로 시작하기</h3><div class="muted pre">' +
-      '새 구글시트를 만들고 아래처럼 옮깁니다.\n· 고1 → 고2, 고2 → 고3 (재적·장결 학생)\n· 고3은 졸업으로 빠짐 · 새 고1(지금 중3)은 나중에 추가\n· 선생님은 모두 옮기고, 담임은 학생을 따라 한 학년 위 반으로 임시 배정 (고3 담임 → 고1)\n· 출석·면담·새신자·공지는 새로 시작 (' + ys[ys.length - 1].연도 + '년 자료는 그대로 남음)</div>' +
+      '새 구글시트를 만들고 아래처럼 옮깁니다.\n· 고1 → 고2, 고2 → 고3 (타교회 · 졸업은 빼고)\n· 같은 번호 반이 없으면 통합반으로, 그것도 없으면 반을 새로 만듦\n· 고3은 졸업으로 빠짐 · 새 고1(지금 중3)은 나중에 추가\n· 선생님은 모두 옮기고, 담임은 학생을 따라 한 학년 위 반으로 임시 배정 (고3 담임 → 고1)\n· 출석·면담·새신자·공지는 새로 시작 (' + ys[ys.length - 1].연도 + '년 자료는 그대로 남음)</div>' +
       '<button class="btn" style="margin-top:.8rem" onclick="createYear(\'' + next + '\')">' + next + '년 시트 만들기</button></div>'
     : '<p class="muted">새 연도 만들기는 권한 지정을 맡은 선생님만 할 수 있어요.</p>';
   var fix = ys.length > 1 ? '<div class="card"><h3>두 해에 다르게 적힌 정보</h3><p class="muted" style="margin:.2rem 0 .6rem">이제 이름 · 연락처 · 생일 · 주소 · 학교 · 보호자 · 직분은 한 해에서 고치면 다른 해에도 함께 저장돼요. 반 · 담임 · 역할 · 권한 · 출석 · 회계는 해마다 따로예요.<br>이미 다르게 적혀 있던 것은 여기서 맞는 쪽을 골라 주세요.</p><button class="btn light" onclick="go(\'admYearDiff\')">다른 정보 보고 맞추기</button></div>' : '';
@@ -3016,6 +3074,7 @@ function createYear(y) {
   call('createYear', { year: y }).then(function (r) {
     toast(y + '년 시작! 학생 ' + r.students + '명 · 선생님 ' + r.teachers + '명');
     S.params._data = null; unstore('hs_li'); LOGIN.years = null;
+    if ((r.left || []).length) alert('반이 없어서 ' + y + '년 명단에 넣지 못한 학생이 ' + r.left.length + '명 있어요.\n' + r.left.join(', ') + '\n\n학생 명단에서 직접 추가해 주세요.');
     switchYear(r.year);
   });
 }
@@ -3639,7 +3698,7 @@ function openAttend() { S.att = null; go('attend'); }
 VIEWS.attend = function () {
   if (!S.att) S.att = { date: attStartDate(), cls: homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false };
   var a = S.att, xd = attDayOf(a.date);
-  var datebar = '<div class="datebar' + (xd ? ' xd' : '') + '"><button onclick="attStep(-1)" aria-label="앞 날짜">' + ic('back') + '</button><div class="d">' + fmtD(a.date) + '<small>' + (xd ? '<b class="xdn">' + esc(xd.이름) + '</b>' + (a.date === todayStr() ? ' · 오늘' : isFutureDay(a.date) ? ' · 다가올 날' : '') : a.date === attSunday() ? (isFutureDay(a.date) ? '이번 주일 · 출석 대기' : '이번 주일') : a.date === firstSundayOf(viewYear()) ? viewYear() + '년 첫 주일' : isFutureDay(a.date) ? '다가올 주일' : '화살표로 날짜 바꾸기') + '</small></div><button onclick="attStep(1)" aria-label="다음 날짜">' + ic('next') + '</button></div>' + xdBar(a.date);
+  var datebar = '<div class="datebar' + (xd ? ' xd' : '') + '"><button onclick="attStep(-1)" aria-label="앞 날짜">' + ic('back') + '</button><div class="d">' + fmtD(a.date) + '<small>' + (xd ? '<b class="xdn">' + esc(xd.이름) + '</b>' + (a.date.slice(0, 10) === todayStr() ? ' · 오늘' : isFutureDay(a.date) ? ' · 다가올 날' : '') : a.date === attSunday() ? (isFutureDay(a.date) ? '이번 주일 · 출석 대기' : '이번 주일') : a.date === firstSundayOf(viewYear()) ? viewYear() + '년 첫 주일' : isFutureDay(a.date) ? '다가올 주일' : '화살표로 날짜 바꾸기') + '</small></div><button onclick="attStep(1)" aria-label="다음 날짜">' + ic('next') + '</button></div>' + xdBar(a.date);
   if (!a.loaded && ATT[a.date]) { applyAtt(ATT[a.date]); refreshAtt(a.date); }
   if (!a.loaded) { loadAttendance(); return topbar('출석 체크') + datebar + '<div class="empty load">불러오는 중…</div>'; }
 
@@ -3679,7 +3738,7 @@ VIEWS.attend = function () {
     (nc && !fu ? '<div class="hint" style="display:flex;align-items:center;gap:.5rem;margin:0 0 .4rem"><span style="flex:1">학생 앱으로 체크한 <b>' + nc + '명</b>이 아직 출석이 아니에요</span><button class="btn small" style="width:auto;flex:none" onclick="chkFill()">출석으로</button></div>' : '') +
     '<div class="stulist">' + rows + '</div>' +
     '<div class="row" style="margin-top:.6rem"><button class="btn light small" onclick="allPresent()">모두 출석</button>' +
-    '<button class="btn light small" onclick="S.att.showAll=!S.att.showAll;render()">' + (a.showAll ? '재적만 보기' : '장결·타교회 (' + hiddenCnt + ')') + '</button>' +
+    '<button class="btn light small" onclick="S.att.showAll=!S.att.showAll;render()">' + (a.showAll ? '재적만 보기' : '재적 아닌 학생 (' + hiddenCnt + ')') + '</button>' +
     '<button class="btn light small" onclick="studentForm(null,\'' + a.cls + '\')">학생 추가</button></div>' +
     '<div class="savebar"><div class="in"><div class="sum"><span class="g">출석 ' + nP + '</span><br><span class="r">결석 ' + (list.length - nP) + '</span></div>' +
     '<button class="btn ' + (S.dirty ? 'ok' : 'light') + '" onclick="saveAtt()"' + (fu ? ' disabled' : '') + '>' + (fu ? (xd ? '그날 체크' : '주일에 체크') : S.dirty ? '저장하기' : '저장됨') + '</button></div></div>';
@@ -3730,12 +3789,14 @@ function attDate(n) { attStep(n > 0 ? 1 : -1); }
 /* ---------- 특별 출석일: 주일 말고 출석을 받는 날 (특별새벽기도회 · 수련회 …) ----------
    시트 '특별출석' 탭(ID · 날짜 · 이름 · 만든이). 화살표는 주일과 이 날들을 차례로 오감. 주일 출석 통계에는 넣지 않음 */
 function attDays() { return ((S.boot && S.boot.attDays) || []).slice().sort(function (a, b) { return a.날짜 < b.날짜 ? -1 : 1; }); }
+/** 주일에 하는 다른 모임은 날짜를 '2026-12-27-2' 처럼 적음 (주일예배 출석과 따로 쌓임). 비어 있는 번호를 줌 */
+function xdKey(d) { for (var i = 2; i <= 9; i++) if (!attDayOf(d + '-' + i)) return d + '-' + i; return ''; }
 function attDayOf(d) { return attDays().filter(function (x) { return x.날짜 === d; })[0] || null; }
 /** 출석 체크를 열 때 날짜: 오늘이 특별 출석일이면 오늘, 아니면 예전처럼 주일 */
 function attStartDate() { var t = todayStr(); return viewYear() === t.slice(0, 4) && attDayOf(t) ? t : yearSunday(); }
 function attStep(dir) {
   var cur = S.att.date, wd = parseD(cur).getDay();
-  var sun = dir > 0 ? addDays(cur, 7 - wd) : addDays(cur, wd ? -wd : -7);
+  var sun = dir > 0 ? addDays(cur, 7 - wd) : cur.length > 10 ? cur.slice(0, 10) : addDays(cur, wd ? -wd : -7);
   var xs = attDays().map(function (x) { return x.날짜; }).filter(function (d) { return dir > 0 ? d > cur && d < sun : d < cur && d > sun; });
   attGo(xs.length ? (dir > 0 ? xs[0] : xs[xs.length - 1]) : sun);
 }
@@ -3749,13 +3810,13 @@ function xdBar(cur) {
   var L = attDays(), pv = L.filter(function (x) { return x.날짜 < cur && x.날짜 >= addDays(cur, -7); }).pop(), nx = L.filter(function (x) { return x.날짜 > cur && x.날짜 <= addDays(cur, 7); })[0];
   var near = [pv, nx].filter(Boolean);   // 앞 · 뒤 가장 가까운 날만 (나머지는 화살표 · [다른 날 출석])
   if (!near.length && !canWrite() && !attDays().length) return '';
-  return '<div class="xdbar">' + (cur !== attStartDate() && parseD(cur).getDay() !== 0 ? '<button class="chip" onclick="attGo(attStartDate())">주일로</button>' : '') +
+  return '<div class="xdbar">' + (cur.length > 10 ? '<button class="chip" onclick="attGo(\'' + cur.slice(0, 10) + '\')">주일예배로</button>' : cur !== attStartDate() && parseD(cur).getDay() !== 0 ? '<button class="chip" onclick="attGo(attStartDate())">주일로</button>' : '') +
     near.map(function (x) { return '<button class="chip xd" onclick="attGo(\'' + x.날짜 + '\')">' + shortD(x.날짜) + ' ' + esc(x.이름) + '</button>'; }).join('') +
-    '<button class="chip add" onclick="xdSheet()">' + ic('calendar') + ' 다른 날 출석' + (attDays().length ? ' (' + attDays().length + ')' : '') + '</button></div>';
+    '<button class="chip add" onclick="xdSheet()">' + ic('calendar') + ' 다른 날 · 모임 출석' + (attDays().length ? ' (' + attDays().length + ')' : '') + '</button></div>';
 }
-var XD_NAMES = ['특별새벽기도회', '수련회', '부흥회', '절기 예배', '행사'];
+var XD_NAMES = ['특별새벽기도회', '수련회', '부흥회', '절기 예배', '오후 모임', '행사'];
 function xdSheet() {
-  var t = todayStr(), d0 = parseD(t).getDay() ? t : addDays(t, 1), mineOk = function (x) { return isAdmin() || (canWrite() && x.만든이 === S.user); };
+  var t = todayStr(), d0 = t.slice(0, 4) === viewYear() ? t : '', mineOk = function (x) { return isAdmin() || (canWrite() && x.만든이 === S.user); };
   var list = attDays().map(function (x) {
     return '<div class="xdrow"><button class="xdgo" onclick="attGo(\'' + x.날짜 + '\')"><b>' + fmtD(x.날짜) + '</b><span>' + esc(x.이름) + (x.만든이 ? ' · ' + esc(x.만든이) : '') + '</span></button>' +
       (mineOk(x) ? '<button class="btn light small" onclick="xdDel(\'' + x.ID + '\')">지우기</button>' : '') + '</div>';
@@ -3764,25 +3825,28 @@ function xdSheet() {
     '<label>이름</label><input id="xd_n" placeholder="예) 특별새벽기도회"><div class="wchips" style="margin:.3rem 0">' + XD_NAMES.map(function (n) { return '<button type="button" onclick="$(\'xd_n\').value=\'' + n + '\'">' + n + '</button>'; }).join('') + '</div>' +
     '<div class="row"><div style="flex:1"><label>날짜</label><input id="xd_d" type="date" value="' + d0 + '" min="' + viewYear() + '-01-01" max="' + viewYear() + '-12-31"></div>' +
     '<div style="flex:1"><label>끝날 (여러 날이면)</label><input id="xd_e" type="date" min="' + viewYear() + '-01-01" max="' + viewYear() + '-12-31"></div></div>' +
-    '<p class="muted" style="font-size:.8rem;margin:.3rem 0">끝날을 넣으면 그 사이 날마다 만들어요. 주일은 원래 출석 날이라 빼요.</p>' +
+    '<p class="muted" style="font-size:.8rem;margin:.3rem 0">주일을 고르면 주일예배와 따로 받는 모임이 돼요. 끝날을 넣으면 그 사이 날마다 만들고, 그때 주일은 빼요.</p>' +
     '<button class="btn" onclick="xdAdd()">만들기</button></div>' : '';
-  modal('<h2>다른 날 출석</h2><p class="muted" style="margin-top:0;font-size:.85rem">주일 말고 학생 출석을 받는 날이에요. 만들면 출석 체크에서 화살표로 그날로 갈 수 있어요. 주일 출석 통계(최근 4주 · 12주 · 출석률)에는 들어가지 않아요.</p>' + form + '<h4>' + esc(viewYear()) + '년 만든 날</h4>' + list);
+  modal('<h2>다른 날 · 모임 출석</h2><p class="muted" style="margin-top:0;font-size:.85rem">주일예배 말고 학생 출석을 받는 날이나 모임이에요. 만들면 출석 체크에서 화살표로 갈 수 있어요. 주일 출석 통계(최근 4주 · 12주 · 출석률)에는 들어가지 않아요.</p>' + form + '<h4>' + esc(viewYear()) + '년 만든 날</h4>' + list);
 }
 function xdAdd() {
   var n = ($('xd_n').value || '').trim() || '특별 출석', d = $('xd_d').value, e = $('xd_e').value || d;
   if (!d) { toast('날짜를 골라 주세요'); return; }
   if (e < d) { var tmp = d; d = e; e = tmp; }
   var have = {}, days = []; attDays().forEach(function (x) { have[x.날짜] = 1; });
-  for (var x = d; x <= e && days.length < 31; x = addDays(x, 1)) if (parseD(x).getDay() && !have[x]) days.push(x);
-  if (!days.length) { toast(parseD(d).getDay() ? '이미 만든 날이에요' : '주일은 원래 출석 날이에요'); return; }
+  if (d === e && !parseD(d).getDay()) {   // 주일의 다른 모임
+    if (attDays().some(function (x) { return x.날짜.slice(0, 10) === d && x.이름 === n; })) { toast('그 주일에 같은 이름의 모임이 이미 있어요'); return; }
+    var xk = xdKey(d); if (!xk) { toast('그 주일에는 더 만들 수 없어요'); return; } days.push(xk);
+  } else for (var x = d; x <= e && days.length < 31; x = addDays(x, 1)) if (parseD(x).getDay() && !have[x]) days.push(x);
+  if (!days.length) { toast('이미 만든 날이에요'); return; }
   if (days[0].slice(0, 4) !== viewYear() || days[days.length - 1].slice(0, 4) !== viewYear()) { toast(viewYear() + '년 날짜만 넣을 수 있어요'); return; }
   call('batch', { ops: days.map(function (dd) { return { opId: newId('xd'), action: 'saveTabRow', p: { tab: '특별출석', row: { 날짜: dd, 이름: n } } }; }) }).then(function (res) {
     var ok = 0, err = '';
     (res || []).forEach(function (r) { if (r.ok && r.data) { S.boot.attDays = (S.boot.attDays || []).concat([r.data]); ok++; } else if (!r.ok) err = r.error; });
     saveSnapSoon();
     if (!ok) { toast(err || '만들지 못했어요'); return; }
-    toast(n + ' ' + ok + '일을 만들었어요' + (err ? ' · ' + err : ''));
-    if (S.view === 'attend' && S.att) attGo(days[0] >= todayStr() || !attDayOf(todayStr()) ? days.filter(function (dd) { return attDayOf(dd); })[0] : todayStr()); else closeModal();
+    toast(n + (days[0].length > 10 ? ' 출석을 만들었어요' : ' ' + ok + '일을 만들었어요') + (err ? ' · ' + err : ''));
+    if (S.view === 'attend' && S.att) attGo(days[0].length > 10 || days[0] >= todayStr() || !attDayOf(todayStr()) ? days.filter(function (dd) { return attDayOf(dd); })[0] : todayStr()); else closeModal();
   }).catch(function () {});
 }
 function xdDel(id) {
@@ -3809,7 +3873,7 @@ function reasonSheet(id) {
     return '<button class="chip" onclick="setReason(\'' + id + '\',\'' + q + '\')">' + q + '</button>';
   }).join('');
   var opt = function (L, v) { return L.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
-  var sts = ['재적', '장결', '타교회', '졸업']; if (s.상태 && sts.indexOf(s.상태) < 0) sts.push(s.상태);
+  var sts = optWith('학생상태', s.상태);
   var fix = canAdm() ? '<div class="row"><div><label>상태</label><select id="rs_st">' + opt(sts.map(function (x) { return [x, x]; }), s.상태) + '</select></div><div><label>반</label><select id="rs_cls">' +
     opt(classNames().map(function (x) { return [x, /통합$/.test(x) ? cLabel(x) : x + '반']; }), s.반) + '</select></div></div><p class="muted" style="margin:.3rem 0 0;font-size:.8rem">상태와 반은 학생 명단에서도 바뀌어요.</p>' : '';
   modal('<h2>' + esc(s.이름) + ' 메모</h2><p class="muted">결석 이유나 특이사항을 남겨 주세요</p><div class="chips wrap">' + quick + '</div>' +
@@ -3936,7 +4000,7 @@ function studentForm(id, cls) {
   var mine = myClassSet(), cl = isAdmin() ? classNames() : classNames().filter(function (c) { return mine[c]; });
   if (!cl.length) { toast('담당반이 있는 선생님만 학생을 추가할 수 있어요'); return; }
   var clsOpts = cl.map(function (c) { return '<option ' + (c === s.반 ? 'selected' : '') + '>' + c + '</option>'; }).join('');
-  var stOpts = ['재적', '장결', '타교회', '졸업'].map(function (c) { return '<option ' + (c === s.상태 ? 'selected' : '') + '>' + c + '</option>'; }).join('');
+  var stOpts = optWith('학생상태', s.상태).map(function (c) { return '<option ' + (c === s.상태 ? 'selected' : '') + '>' + c + '</option>'; }).join('');
   var f = function (k, ph, type) { return '<label>' + k + '</label><input id="f_' + k + '" type="' + (type || 'text') + '" value="' + esc(s[k] || '') + '" placeholder="' + (ph || '') + '">'; };
   modal('<h2>' + (id ? '학생 정보 고치기' : '새 학생 추가') + '</h2>' +
     f('이름') + '<div class="row"><div><label>반</label><select id="f_반">' + clsOpts + '</select></div><div><label>상태</label><select id="f_상태">' + stOpts + '</select></div></div>' +
@@ -3982,7 +4046,7 @@ VIEWS.newcomers = function (p) {
   var fix = isAdmin() && same.length ? '<div class="hint warm" style="margin:.6rem 0">' + ic('check') + '<span>학생 명단에 이미 있는 새신자 <b>' + same.length + '명</b>: ' + same.map(function (n) { return esc(n.이름); }).join(', ') +
     '<br><button class="btn small" style="margin-top:.4rem" onclick="ncLinkAll()">등반 완료로 정리하고 면담에 연결</button></span></div>' : '';
   var cards = list.map(function (n) {
-    var wks = ['1주차', '2주차', '3주차', '4주차'].map(function (w) {
+    var wks = optWeeks(n).map(function (w) {
       return '<button class="wk ' + (n[w] ? 'on' : '') + '" onclick="toggleWeek(\'' + n.ID + '\',\'' + w + '\')">' + w + '' + '</button>';
     }).join('');
     return '<div class="card"><div style="display:flex;gap:.6rem;align-items:center"><div style="flex:1"><h3>' + esc(n.이름) + ' <span class="badge">' + esc(n.배정반 || '반 미정') + '</span>' +
@@ -3995,7 +4059,7 @@ VIEWS.newcomers = function (p) {
       '<div class="row" style="margin-top:.7rem"><button class="btn light small" onclick="newcomerForm(\'' + n.ID + '\')">고치기</button>' +
       (n.상태 !== '등반완료' ? '<button class="btn light small" onclick="promote(\'' + n.ID + '\')">학생 명단에 올리기</button>' : '') + '</div></div>';
   }).join('') || '<div class="empty">해당하는 새신자가 없어요</div>';
-  return topbar('새신자') + '<button class="btn" style="margin-top:.8rem" onclick="newcomerForm()">+ 새신자 등록하기</button>' + fix +
+  return topbar('새신자') + '<button class="btn" style="margin-top:.8rem" onclick="newcomerForm()">+ 새신자 등록하기</button>' + (canAdm() ? '<div style="margin-top:.5rem;text-align:right">' + optBtn('새신자교육주', '교육 ' + opt('새신자교육주') + '주 · 고치기') + '</div>' : '') + fix +
     '<div class="chips">' + chips + '</div><div class="cols">' + cards + '</div>';
 };
 function ncLinkAll() {
@@ -4048,7 +4112,6 @@ function promoteGo(id) {
 }
 
 /* ---------- 면담 기록 ---------- */
-var NOTE_TYPES = ['심방', '전화', '카톡/문자', '상담', '출석부메모', '새신자', '기타'];
 function noteCard(n) {
   return '<div class="card"><div class="muted"><b>' + esc(fmtD(n.날짜, !!n.연도)) + '</b> · <span class="badge">' + esc(n.유형) + '</span>' + (n.교사 ? ' · ' + esc(n.교사) : '') + (n.장소 ? ' · ' + esc(n.장소) : '') + '</div>' +
     '<h3 style="margin-top:.3rem">' + esc(n.이름) + (n.반 ? ' <span class="muted">' + esc(n.반) + '반</span>' : '') + '</h3><div class="pre">' + esc(n.내용) + '</div></div>';
@@ -4109,12 +4172,12 @@ VIEWS.notes = function (p) {
       }).join('') +
       (none.length ? '<p class="nnone">아직 면담 기록 없음: ' + none.map(function (s) { return '<a href="javascript:void 0" onclick="noteForm(\'' + s.ID + '\')">' + esc(s.이름) + '</a>'; }).join(', ') + '</p>' : '');
   }).join('');
-  return topbar('면담 기록') + '<button class="btn" style="margin-top:.8rem" onclick="noteForm()">+ 새 면담 기록하기</button>' +
+  return topbar('면담 기록') + '<button class="btn" style="margin-top:.8rem" onclick="noteForm()">+ 새 면담 기록하기</button>' + (canAdm() ? '<div style="margin-top:.5rem;text-align:right">' + optBtn('면담종류') + '</div>' : '') +
     '<div class="chips">' + chips + '</div><p class="muted" style="margin:0">학생마다 가장 최근 면담만 보여요 · 누르면 크게 볼 수 있어요</p>' + (html || '<div class="empty">기록이 없어요</div>');
 };
 var NF = {};
 function noteForm(sid) {
-  NF = { sid: sid || '', cls: sid ? stuById(sid).반 : myClass(), type: '심방' };
+  NF = { sid: sid || '', cls: sid ? stuById(sid).반 : myClass(), type: opt('면담종류')[0] };
   drawNoteForm();
 }
 function drawNoteForm() {
@@ -4130,8 +4193,8 @@ function drawNoteForm() {
       }).join('') + '</div>';
   }
   modal('<h2>면담 기록하기</h2><label>누구를 만났나요?</label>' + who +
-    '<label>어떻게 만났나요?</label><div class="chips wrap">' + NOTE_TYPES.filter(function (t) { return t !== '출석부메모' && t !== '새신자'; }).map(function (t) {
-      return '<button class="chip ' + (t === NF.type ? 'on' : '') + '" onclick="NF.type=\'' + t + '\';drawNoteForm()">' + t + '</button>';
+    '<label>어떻게 만났나요?</label><div class="chips wrap">' + opt('면담종류').map(function (t) {
+      return '<button class="chip ' + (t === NF.type ? 'on' : '') + '" onclick="NF.type=\'' + esc(t) + '\';drawNoteForm()">' + esc(t) + '</button>';
     }).join('') + '</div>' +
     '<div class="row"><div><label>날짜</label><input id="nt_d" type="date" value="' + esc(keep.d) + '"></div><div><label>장소</label><input id="nt_p" value="' + esc(keep.pl) + '" placeholder="예) 카페"></div></div>' +
     '<label>내용</label><textarea id="nt_c" placeholder="나눈 이야기, 기도제목 등">' + esc(keep.c) + '</textarea>' +
@@ -4232,7 +4295,7 @@ function mJump(i) { var g = $('mg' + i); if (!g) return; var hd = document.query
 function sheetPending(rows, ops, from, to) {
   var L = rows.slice(), at = {}; L.forEach(function (r, i) { at[r[1] + '|' + r[0]] = i; });
   ops.forEach(function (o) {
-    if (o.action !== 'saveAttendance' || o.p.date < from || o.p.date > to) return;
+    if (o.action !== 'saveAttendance' || o.p.date < from || o.p.date.slice(0, 10) > to) return;
     o.p.records.forEach(function (r) {
       var k = r.학생ID + '|' + o.p.date, v = [o.p.date, r.학생ID, r.상태, r.사유 || ''];
       if (at[k] === undefined) { at[k] = L.length; L.push(v); } else L[at[k]] = v;
@@ -4287,7 +4350,7 @@ VIEWS.sheet = function (p) {
   // 반 · 날짜별로 기록이 하나도 없으면 = 출석을 안 넣은 날 (누락)
   var clsHas = {}, clsIn = {};
   list.forEach(function (s) { clsIn[s.반] = 1; dl.forEach(function (d) { if (map[s.ID + '|' + d]) clsHas[s.반 + '|' + d] = 1; }); });
-  var tdy = todayStr(), miss = function (c, d) { return d < tdy && !oldY(d) && parseD(d).getDay() === 0 && !clsHas[c + '|' + d]; };   // 오늘(아직 넣는 중)과 주일 아닌 날은 빼고
+  var tdy = todayStr(), miss = function (c, d) { return d < tdy && d.length === 10 && !oldY(d) && parseD(d).getDay() === 0 && !clsHas[c + '|' + d]; };   // 오늘(아직 넣는 중)과 주일 아닌 날은 빼고
   var missL = [], missD = {};
   dl.forEach(function (d) {
     var cs = order.filter(function (c) { return clsIn[c] && miss(c, d); });
@@ -4303,7 +4366,7 @@ VIEWS.sheet = function (p) {
     }
     var cnt = 0, days = 0;
     var cells = dl.map(function (d, i) {
-      var r = map[s.ID + '|' + d], sp = !!attDayOf(d) || (oldY(d) && parseD(d).getDay() !== 0);
+      var r = map[s.ID + '|' + d], sp = !!attDayOf(d) || d.length > 10 || (oldY(d) && parseD(d).getDay() !== 0);
       if (miss(s.반, d)) return '<td class="ms" title="이 반은 이날 출석을 안 넣었어요">?</td>';
       if (!sp && (r || !oldY(d))) days++;   // 지난해에 명단에 없던 학생(새 고1)은 그 주를 세지 않음
       if (!r) return '<td' + (sp ? ' class="xdc"' : '') + '></td>';
@@ -4400,7 +4463,51 @@ var LC_PCK = {
 };
 var LC_WEEK = [['2026-05-04', '2026-05-09', '가정주간'], ['2026-07-06', '2026-07-11', '다음세대특별기도회주간'], ['2026-10-19', '2026-10-24', '기독교교육주간'],
   ['2027-05-03', '2027-05-08', '가정주간'], ['2027-07-05', '2027-07-10', '다음세대특별기도회주간'], ['2027-10-18', '2027-10-23', '기독교교육주간']];
-var LC_YEARS = ['2026', '2027'];   // 총회 제정주일 자료가 있는 해 (새 해 자료는 위 출처 페이지에서 옮겨 넣기)
+var LC_YEARS = ['2026', '2027'];   // 처음부터 들어 있는 해. 다른 해는 교회력 화면에서 넣음(pckForm)
+/* 앱에서 넣은 총회 제정주일(S.boot.pck: {연도: '2028-01-16 여전도회주일' 줄들})이 있으면 그 해는 그것을 씀 */
+var PCK_M = {};
+function pckText(y) { return String((((S && S.boot) || {}).pck || {})[y] || ''); }
+function pckOf(y) {
+  var t = pckText(y), k = y + '|' + t; if (PCK_M[k]) return PCK_M[k];
+  var o = { d: {}, w: [], any: !!t || LC_YEARS.indexOf(y) >= 0 };
+  if (t) t.split('\n').forEach(function (x) {
+    var m = /^(\d{4}-\d{2}-\d{2})(?:~(\d{4}-\d{2}-\d{2}))? (.+)$/.exec(x); if (!m) return;
+    if (m[2]) o.w.push([m[1], m[2], m[3]]); else o.d[m[1]] = (o.d[m[1]] ? o.d[m[1]] + ' · ' : '') + m[3];
+  });
+  else { for (var d in LC_PCK) if (d.slice(0, 4) === y) o.d[d] = LC_PCK[d]; o.w = LC_WEEK.filter(function (w) { return w[0].slice(0, 4) === y; }); }
+  return (PCK_M[k] = o);
+}
+/** 고치는 칸에 보일 글: '1/16 여전도회주일' · '5/1~5/6 가정주간' */
+function pckLines(y) {
+  var P = pckOf(y), L = Object.keys(P.d).map(function (d) { return [d, shortD(d) + ' ' + P.d[d]]; }).concat(P.w.map(function (w) { return [w[0], shortD(w[0]) + '~' + shortD(w[1]) + ' ' + w[2]]; }));
+  return L.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).map(function (x) { return x[1]; }).join('\n');
+}
+/** 쓴 글 → { text } 또는 { err } */
+function pckParse(y, s) {
+  var out = [], err = '', D = '(\\d{1,2})\\s*(?:\\/|\\.|월)\\s*(\\d{1,2})\\s*(?:일|\\.)?(?:\\s*\\([^)]*\\))?', re = new RegExp('^' + D + '(?:\\s*[~∼–-]\\s*' + D + ')?\\s*[:：]?\\s*(\\S.*)$');
+  var mk = function (a, b) { var d = new Date(+y, a - 1, +b); return d.getMonth() === a - 1 && d.getDate() === +b ? ymd(d) : ''; };
+  s.split(/\r?\n/).forEach(function (x) {
+    x = x.trim(); if (!x || err) return;
+    var m = re.exec(x), a = m && mk(+m[1], m[2]), b = m && m[3] ? mk(+m[3], m[4]) : '';
+    if (!m || !a || (m[3] && (!b || b < a))) { err = '이 줄을 확인해 주세요: ' + x; return; }
+    if (!m[3] && parseD(a).getDay()) { err = shortD(a) + '은 ' + y + '년에 주일이 아니에요: ' + x; return; }
+    if (m[5].length > 60) { err = '이름이 너무 길어요: ' + x; return; }
+    out.push(a + (b ? '~' + b : '') + ' ' + m[5]);
+  });
+  return err ? { err: err } : { text: out.sort().join('\n') };
+}
+function pckForm(y) {
+  modal('<h2>' + y + '년 총회 제정주일</h2><p class="muted" style="margin:.2rem 0 0">총회 발표를 보고 한 줄에 하나씩 적어 주세요. 날짜는 월/일이에요.</p>' +
+    '<div class="hint" style="margin-top:.5rem">1/16 여전도회주일<br>5/1~5/6 가정주간</div>' +
+    '<label>제정주일</label><textarea id="pck_t" style="min-height:14rem">' + esc(pckLines(y)) + '</textarea>' +
+    '<a class="btn light small" style="margin-top:.5rem" href="' + LC_SRC[0][1] + '" target="_blank" rel="noopener">' + ic('share') + ' 총회 페이지 보기</a>' +
+    '<button class="btn" style="margin-top:.8rem" onclick="savePckForm(\'' + y + '\')">저장</button>');
+}
+function savePckForm(y) {
+  var r = pckParse(y, $('pck_t').value); if (r.err) { toast(r.err, 7000, 1); return; }
+  if (!r.text && !confirm(LC_YEARS.indexOf(y) >= 0 ? '비워 두면 앱에 처음부터 있던 ' + y + '년 표로 돌아가요. 그렇게 할까요?' : y + '년 제정주일을 비울까요?')) return;
+  call('savePck', { year: y, text: r.text }).then(function (o) { S.boot.pck = o; saveSnapSoon(); closeModal(); render(); toast(y + '년 제정주일을 저장했어요'); }).catch(function () {});
+}
 function lcEaster(y) {   // 부활주일 (그레고리력)
   var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
   var h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
@@ -4452,8 +4559,8 @@ function lcInfo(date) {
   var color = name === '삼위일체주일' ? '흰색' : name === '주님의 수세주일' || name === '산상변모주일' || name === '주현일' ? '흰색' : key === '주현절' ? '녹색' : LC[key].color;
   var pck = [];
   if (sun) {
-    if (LC_PCK[date]) pck = LC_PCK[date].split(' · ');
-    LC_WEEK.forEach(function (w) { if (w[0] > date && w[0] <= addDays(date, 6)) pck.push('이번 주 ' + w[2] + ' (' + shortD(w[0]) + '~' + shortD(w[1]) + ')'); });
+    var PK = pckOf(String(y)); if (PK.d[date]) pck = PK.d[date].split(' · ');
+    PK.w.forEach(function (w) { if (w[0] > date && w[0] <= addDays(date, 6)) pck.push('이번 주 ' + w[2] + ' (' + shortD(w[0]) + '~' + shortD(w[1]) + ')'); });
   }
   return { key: key, name: name, color: color, hex: LC_COLOR[color], sp: sp, pck: pck, label: name + (sp.length ? ' · ' + sp.join(' · ') : '') };
 }
@@ -4472,7 +4579,8 @@ function lcPage(date) {
     '<p class="lc-short">' + esc(C.짧게) + '</p>' + blk('역사', C.역사) + blk('성경', C.성경) + blk('신학', C.신학) + blk('이번 주 함께 해요', C.실천) + '</div>' + sp + pck +
     (nx ? '<button class="list-item lc-nx" style="--lc:' + LC_COLOR[LC[nx.key].color] + '" onclick="S.params.date=\'' + nx.date + '\';render();window.scrollTo(0,0)"><span class="grow"><small class="muted">다음 절기 · D-' + lcDiff(nx.date, date) + '</small><br><b>' + esc(nx.name) + '</b> ' + shortD(nx.date) + '<br><span class="muted">' + esc(LC[nx.key].짧게) + '</span></span>' + ic('arrow') + '</button>' : '') +
     '<h3 class="rp-eh">다가오는 주일</h3>' + up.join('') +
-    '<p class="muted" style="margin-top:.6rem;font-size:.82rem">절기 색: 보라(기다림 · 회개) · 흰색(기쁨 · 영광) · 빨강(성령) · 녹색(성장).' + (LC_YEARS.indexOf(date.slice(0, 4)) < 0 ? ' ' + date.slice(0, 4) + '년 총회 제정주일은 아직 앱에 없어요 (아래 총회 페이지에서 확인).' : '') + '</p>' +
+    '<p class="muted" style="margin-top:.6rem;font-size:.82rem">절기 색: 보라(기다림 · 회개) · 흰색(기쁨 · 영광) · 빨강(성령) · 녹색(성장).' + (!pckOf(date.slice(0, 4)).any ? ' ' + date.slice(0, 4) + '년 총회 제정주일은 아직 앱에 없어요 (아래 총회 페이지에서 확인).' : '') + '</p>' +
+    (!S.boot.student && canAdm() ? '<button class="btn light small" onclick="pckForm(\'' + date.slice(0, 4) + '\')">' + ic('pen') + ' ' + date.slice(0, 4) + '년 총회 제정주일 ' + (pckOf(date.slice(0, 4)).any ? '고치기' : '넣기') + '</button>' : '') +
     '<h3 class="rp-eh">출처 · 더 보기</h3><div class="lc-src">' + LC_SRC.map(function (x) { return '<a class="btn light small" href="' + x[1] + '" target="_blank" rel="noopener">' + ic('share') + ' ' + esc(x[0]) + '</a>'; }).join('') + '</div>' +
     '<p class="muted" style="font-size:.8rem">절기 날짜 · 총회 제정주일은 대한예수교장로회총회(pck.or.kr) 발표를 따랐어요. 절기 설명은 교회사 · 성경을 바탕으로 앱에서 정리한 글이에요.</p>';
 }
@@ -5373,7 +5481,7 @@ function minAttBox(m) {
   var L = m.ID ? minLinks(m.ID) : { t: [], s: [] };
   var box = function (k, on, title, desc, off) { return '<label class="perm' + (on ? ' on' : '') + '" style="margin-top:.4rem!important"><input type="checkbox" id="' + k + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>' + title + '</b><small>' + desc + '</small></span></label>'; };
   return '<label>이날 출석도 받나요?</label>' + (canAdm() && CACHE.tatt ? box('m_at', L.t.length, '선생님 출석도 받기', '교사 출석에 이날 칸이 생겨요') : '') +
-    box('m_as', L.s.length, '학생 출석도 받기', '출석 체크에 이날이 생겨요 (주일은 원래 있어요)', L.s.some(function (x) { return !isAdmin() && x.만든이 !== S.user; }));
+    box('m_as', L.s.length, '학생 출석도 받기', '출석 체크에 이날이 생겨요 (주일이면 주일예배와 따로)', L.s.some(function (x) { return !isAdmin() && x.만든이 !== S.user; }));
 }
 /** 무엇을 새로 만들고 지울지. 못 하면 { err } */
 function minAttPlan(o, old) {
@@ -5381,11 +5489,13 @@ function minAttPlan(o, old) {
   [['m_at', 't'], ['m_as', 's']].forEach(function (z) {
     var el = $(z[0]); if (!el || el.disabled) return;   // 다른 선생님이 만든 출석 날은 그대로 둠
     var cur = L[z[1]], want = el.checked, ok = days.filter(function (d) { return d.slice(0, 4) === yr && (z[1] === 't' || parseD(d).getDay()); });
+    // 주일 하루짜리 일정은 주일예배와 따로 받는 모임으로 (이미 만든 것이 있으면 그 번호 그대로)
+    if (z[1] === 's' && days.length === 1 && !ok.length && days[0].slice(0, 4) === yr) { var sd = cur.filter(function (x) { return x.날짜.slice(0, 10) === days[0]; })[0], sk = sd ? sd.날짜 : xdKey(days[0]); if (sk) ok = [sk]; }
     if (want && !days.length) { err = '출석을 받으려면 날짜를 넣어 주세요'; return; }
-    if (want && !cur.length && !ok.length) { err = days.some(function (d) { return d.slice(0, 4) === yr; }) ? '주일은 원래 학생 출석을 받는 날이라 체크하지 않아도 돼요' : '출석은 보고 있는 ' + yr + '년 날짜만 받을 수 있어요. 연도를 바꾼 뒤 넣어 주세요'; return; }
+    if (want && !cur.length && !ok.length) { err = days.some(function (d) { return d.slice(0, 4) === yr; }) ? '그 주일에는 모임을 더 만들 수 없어요' : '출석은 보고 있는 ' + yr + '년 날짜만 받을 수 있어요. 연도를 바꾼 뒤 넣어 주세요'; return; }
     var dayOf = function (x) { return x.날짜; }, have = cur.map(dayOf), all = z[1] === 't' ? ((CACHE.tatt || {})['교사모임'] || []).filter(function (x) { return x.반복 === '한 번' && x.이름 === o.사역명; }).map(dayOf) : attDays().map(dayOf);
     cur.forEach(function (x) { if (!want || ok.indexOf(x.날짜) < 0) R.del.push([z[1], x]); else if (x.이름 !== o.사역명) R.name.push([z[1], x]); });
-    if (want) ok.forEach(function (d) { if (have.indexOf(d) < 0 && all.indexOf(d) < 0 && (!cur.length || oldD.indexOf(d) < 0)) R.add.push([z[1], d]); });   // 따로 지운 날은 다시 만들지 않음
+    if (want) ok.forEach(function (d) { if (have.indexOf(d) < 0 && all.indexOf(d) < 0 && (!cur.length || oldD.indexOf(d.slice(0, 10)) < 0)) R.add.push([z[1], d]); });   // 따로 지운 날은 다시 만들지 않음
   });
   if (err) R.err = err;
   return R;
@@ -5445,7 +5555,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261224115939';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261224152322';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -5732,7 +5842,7 @@ function stuPut(x) {
 function stuSaveBoot() { var v = stuLoad(); if (v) { v.b = S.stu; stuStore(v); } }
 function stuEnter(b) {
   S.stu = b; S.user = b.me.이름; S.role = ''; S.isSuper = false; S.fin = false; S.viewOnly = false;
-  S.boot = { student: true, year: b.year, today: b.today, title: b.title, teachers: b.teachers || [], students: [], classes: [] };
+  S.boot = { student: true, year: b.year, today: b.today, title: b.title, teachers: b.teachers || [], students: [], classes: [], pck: b.pck || {} };
   CACHE = {}; ATT = {}; CACHEV = {}; S._ver = ''; S.view = 'stuHome'; S.params = {}; S.history = [];
   applyFont(); render();
 }
@@ -6226,7 +6336,8 @@ function stuAppSave() {
 }
 
 /* ========================= 회계 ========================= */
-var FG = ['예산', '후원금', '비예산'];
+/** 재원 목록: 정한 재원 + 기록에 나온 재원 (뺀 재원도 합계에서 빠지지 않게) */
+function fgOf(d) { var L = opt('회계재원').slice(); [d && d['회계이월'], d && d['회계']].forEach(function (R) { (R || []).forEach(function (r) { if (r.재원 && L.indexOf(r.재원) < 0) L.push(r.재원); }); }); return L; }
 function isFin() { return isAdmin() || !!S.fin; }
 function canFinEdit() { return isFin() && !(S.boot && S.boot.guest) && (!isPastYear() || isAdmin()); }
 function won(n) { n = Math.round(+n || 0); return (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('ko-KR') + '원'; }
@@ -6247,12 +6358,12 @@ function finCarryForm() {
   call('getFinPrev', { _fresh: 1 }).then(function (pv) {
     if (S.view !== 'finance' || !S.params._data) return;
     var d = S.params._data, G = pv.G || null, set = {}; (d['회계이월'] || []).forEach(function (r) { set[r.재원] = r; });
-    FF.prev = G;
+    FF.prev = G; FF.fg = fgOf(d); for (var gk in G || {}) if (FF.fg.indexOf(gk) < 0) FF.fg.push(gk);
     modal('<h2>' + esc(S.boot.year) + '년 이월금</h2><p class="muted" style="margin:.2rem 0 0">' + esc(pv.year) + '년에서 넘어온 돈을 재원마다 적어 주세요. 잔액과 보고서에 더해져요.</p>' +
       (G ? (todayStr().slice(0, 4) <= pv.year ? '<div class="hint warn" style="margin-top:.5rem">' + esc(pv.year) + '년이 아직 끝나지 않았어요. 기록이 더 생기면 여기서 다시 맞춰 주세요.</div>' : '') : '<div class="hint" style="margin-top:.5rem">' + esc(pv.year) + '년 회계 자료를 볼 수 없어요. 금액을 직접 적어 주세요.</div>') +
-      FG.map(function (g, i) {
-        var v = set[g] ? snum(set[g].금액) : G ? Math.max(0, G[g]) : 0;
-        return '<label>' + g + (G ? ' <span class="muted">(' + esc(pv.year) + '년 잔액 ' + won(G[g]) + ')</span>' : '') + '</label><input id="fc_' + i + '" value="' + v.toLocaleString('ko-KR') + '" oninput="fcAmt(this)" placeholder="0">';
+      FF.fg.map(function (g, i) {
+        var v = set[g] ? snum(set[g].금액) : G ? Math.max(0, G[g] || 0) : 0;
+        return '<label>' + esc(g) + (G ? ' <span class="muted">(' + esc(pv.year) + '년 잔액 ' + won(G[g] || 0) + ')</span>' : '') + '</label><input id="fc_' + i + '" value="' + v.toLocaleString('ko-KR') + '" oninput="fcAmt(this)" placeholder="0">';
       }).join('') +
       (G ? '<button class="btn light small" style="margin-top:.6rem" onclick="fcFill()">' + esc(pv.year) + '년 잔액 그대로 채우기</button>' : '') +
       '<p class="muted" style="margin:.5rem 0 0;font-size:.8rem">남은 예산을 돌려주었거나 넘기지 않으면 0으로 두세요. 모자란 돈은 앞에 - 를 붙여요.</p>' +
@@ -6260,10 +6371,10 @@ function finCarryForm() {
   }).catch(function () {});
 }
 function fcAmt(el) { var neg = /^\s*[-−]/.test(el.value), v = el.value.replace(/\D/g, '').slice(0, 12); el.value = (neg ? '-' : '') + (v ? (+v).toLocaleString('ko-KR') : ''); }
-function fcFill() { FG.forEach(function (g, i) { $('fc_' + i).value = FF.prev[g].toLocaleString('ko-KR'); }); }
+function fcFill() { FF.fg.forEach(function (g, i) { $('fc_' + i).value = (FF.prev[g] || 0).toLocaleString('ko-KR'); }); }
 function saveCarry() {
   var d = S.params._data, L = d['회계이월'] = d['회계이월'] || [];
-  FG.forEach(function (g, i) {
+  FF.fg.forEach(function (g, i) {
     var v = String(snum($('fc_' + i).value)), old = L.filter(function (r) { return r.재원 === g; })[0];
     if (old && String(snum(old.금액)) === v) return;
     upsertLocal(L, { 재원: g, 금액: v, 기록자: S.user }, '재원'); enqueue('saveTabRow', { tab: '회계이월', row: { 재원: g, 금액: v } });
@@ -6272,7 +6383,7 @@ function saveCarry() {
 }
 function budgetOf(d) { return (d['예산'] || []).reduce(function (a, b) { return a + num(b.예산액); }, 0); }
 function finSort(a, b) { if (a.날짜 !== b.날짜) return (a.날짜 || '') < (b.날짜 || '') ? 1 : -1; return (a.기록일시 || '') < (b.기록일시 || '') ? 1 : -1; }
-function fgCls(g) { return g === '후원금' ? 'fg1' : g === '비예산' ? 'fg2' : ''; }
+function fgCls(g) { return g === '후원금' ? 'fg1' : g && g !== '예산' ? 'fg2' : ''; }
 var PERIODS = [['all', '연간'], ['h1', '상반기'], ['h2', '하반기'], ['q1', '1분기'], ['q2', '2분기'], ['q3', '3분기'], ['q4', '4분기']]
   .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return ['m' + ('0' + m).slice(-2), m + '월']; }));
 function periodRange(k) {
@@ -6302,10 +6413,10 @@ function finSummary(d, ed) {
   var pct = B ? Math.round(used / B * 100) : 0;
   var head = '<div class="stat-big fin"><div><b>' + wonS(inc) + '</b><span>수입</span></div><div><b>' + wonS(out) + '</b><span>지출</span></div><div><b class="' + (car + inc - out < 0 ? 'r' : '') + '">' + wonS(car + inc - out) + '</b><span>잔액</span></div></div>' +
     (hasC || ed ? '<div class="hint" style="display:flex;align-items:center;gap:.5rem"><span style="flex:1">' + (hasC ? '지난해에서 넘어온 돈 <b>' + won(car) + '</b> 포함' : '지난해에서 넘어온 돈(이월금)을 아직 안 적었어요') + '</span>' + (ed ? '<button class="btn light small" style="width:auto;flex:none" onclick="finCarryForm()">' + (hasC ? '고치기' : '적기') + '</button>' : '') + '</div>' : '');
-  var groups = '<div class="card"><h3>재원별</h3><table class="ftbl"><thead><tr><th></th>' + (hasC ? '<th>이월</th>' : '') + '<th>수입</th><th>지출</th><th>잔액</th></tr></thead><tbody>' + FG.map(function (g) {
+  var groups = '<div class="card"><h3>재원별</h3><table class="ftbl"><thead><tr><th></th>' + (hasC ? '<th>이월</th>' : '') + '<th>수입</th><th>지출</th><th>잔액</th></tr></thead><tbody>' + fgOf(d).map(function (g) {
     var i = finSum(R, '수입', g), o = finSum(R, '지출', g), c0 = finCarry(d, g);
-    return '<tr><th>' + g + '</th>' + (hasC ? '<td>' + won(c0) + '</td>' : '') + '<td>' + won(i) + '</td><td>' + won(o) + '</td><td><b>' + won(c0 + i - o) + '</b></td></tr>';
-  }).join('') + '</tbody></table></div>';
+    return '<tr><th>' + esc(g) + '</th>' + (hasC ? '<td>' + won(c0) + '</td>' : '') + '<td>' + won(i) + '</td><td>' + won(o) + '</td><td><b>' + won(c0 + i - o) + '</b></td></tr>';
+  }).join('') + '</tbody></table>' + (ed ? '<div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem">' + optBtn('회계재원', '재원') + optBtn('회계결제', '결제 방법') + optBtn('회계영수증', '영수증 종류') + '</div>' : '') + '</div>';
   var bud = '<button class="card fcard" onclick="S.params.t=\'예산\';render()"><h3>예산 집행 <span class="muted">' + pct + '%</span></h3><div class="meter' + (pct > 100 ? ' over' : '') + '"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
     '<div class="muted" style="margin-top:.3rem">' + (B ? '예산 ' + won(B) + ' 중 ' + won(used) + ' 사용 · 남은 예산 <b>' + won(B - used) + '</b>' : '예산 항목을 넣으면 집행률이 보여요') + '</div></button>';
   var y = S.boot.year, mx = 1, ms = [];
@@ -6332,7 +6443,7 @@ function finList(d, p, ed) {
   var inc = finSum(L, '수입'), out = finSum(L, '지출'), html = '', cur = '';
   L.forEach(function (r) { var mm = (r.날짜 || '').slice(0, 7); if (mm !== cur) { cur = mm; html += '<h3 class="org-h">' + (mm ? +mm.slice(5) + '월' : '날짜 없음') + '</h3>'; } html += finItem(r); });
   return '<div class="frow">' + sel('m', m, [['', '모든 달']].concat(months.map(function (x) { return [x, +x.slice(5) + '월']; }))) +
-    sel('g', g, [['', '모든 재원']].concat(FG.map(function (x) { return [x, x]; }))) + sel('k', k, [['', '수입·지출'], ['수입', '수입만'], ['지출', '지출만']]) + '</div>' +
+    sel('g', g, [['', '모든 재원']].concat(fgOf(d).map(function (x) { return [esc(x), esc(x)]; }))) + sel('k', k, [['', '수입·지출'], ['수입', '수입만'], ['지출', '지출만']]) + '</div>' +
     '<div class="sumline"><span>' + L.length + '건</span><span class="fa in">+' + won(inc) + '</span><span class="fa out">−' + won(out) + '</span><span>차액 <b>' + won(inc - out) + '</b></span></div>' +
     (html || '<div class="empty">기록이 없어요</div>') + (ed ? '<p class="muted" style="text-align:center">기록을 누르면 고칠 수 있어요</p>' : '');
 }
@@ -6352,7 +6463,7 @@ function finBudget(d, ed) {
     (ed ? '<button class="btn light" onclick="budgetForm(\'\')">+ 예산 항목 추가</button>' : '') +
     '<div class="cols">' + (rows || '<div class="empty">예산 항목이 없어요</div>') + '</div>' +
     (others.length ? '<h3 class="org-h">예산 항목에 없는 지출</h3>' + others.map(function (k) { return line(k, 0, used[k], '', ''); }).join('') : '') +
-    '<p class="muted">예산 사용은 재원이 <b>예산</b>인 지출만 셉니다. 후원금 · 비예산 지출은 따로 집계돼요.</p>';
+    '<p class="muted">예산 사용은 재원이 <b>예산</b>인 지출만 셉니다. 다른 재원의 지출은 따로 집계돼요.</p>';
 }
 function budgetForm(id) {
   var L = S.params._data['예산'], r = id ? L.filter(function (x) { return x.ID === id; })[0] : { 순서: String(L.length + 1) };
@@ -6368,7 +6479,7 @@ var FF = {};
 function finForm(id) {
   if (!canFinEdit()) { toast('보기만 할 수 있어요'); return; }
   var r = id ? S.params._data['회계'].filter(function (x) { return x.ID === id; })[0] : null;
-  r = r || { 날짜: todayStr(), 구분: '지출', 재원: '예산', 결제: '카드', 영수증: '있음' };
+  r = r || { 날짜: todayStr(), 구분: '지출', 재원: '예산', 결제: opt('회계결제').indexOf('카드') >= 0 ? '카드' : opt('회계결제')[0], 영수증: opt('회계영수증')[0] };
   FF = { id: id || '', 구분: r.구분 || '지출', 재원: r.재원 || '예산', rec: r };
   finFormDraw(r);
 }
@@ -6376,16 +6487,16 @@ function finFormDraw(r) {
   var d = S.params._data, isIn = FF.구분 === '수입';
   var base = isIn ? ['교회 예산', '후원', '회비', '행사 수익', '기타 수입'] : (d['예산'] || []).map(function (b) { return b.항목; });
   var items = base.concat(d['회계'].filter(function (x) { return x.구분 === FF.구분; }).map(function (x) { return x.항목; })).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
-  var opt = function (id, cur, list) { return '<select id="' + id + '">' + list.map(function (o) { return '<option ' + (o === cur ? 'selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
-  var a = amt(r);
+  var sel = function (id, cur, list) { return '<select id="' + id + '">' + list.map(function (o) { return '<option ' + (o === cur ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
+  var a = amt(r); FF.fg = optWith('회계재원', FF.재원);
   modal('<h2>' + (FF.id ? '회계 기록 고치기' : '회계 기록') + '</h2>' +
     '<div class="seg2">' + ['지출', '수입'].map(function (k) { return '<button class="' + (FF.구분 === k ? 'on ' + (k === '수입' ? 'in' : 'out') : '') + '" onclick="ffSet(\'구분\',\'' + k + '\')">' + k + '</button>'; }).join('') + '</div>' +
-    '<label>재원</label><div class="chips wrap" style="padding:0">' + FG.map(function (g) { return '<button class="chip ' + (FF.재원 === g ? 'on' : '') + '" onclick="ffSet(\'재원\',\'' + g + '\')">' + g + '</button>'; }).join('') + '</div>' +
+    '<label>재원</label><div class="chips wrap" style="padding:0">' + FF.fg.map(function (g, i) { return '<button class="chip ' + (FF.재원 === g ? 'on' : '') + '" onclick="ffSet(\'재원\',FF.fg[' + i + '])">' + esc(g) + '</button>'; }).join('') + '</div>' +
     '<div class="row"><div><label>날짜</label><input id="f_날짜" type="date" value="' + esc(r.날짜 || '') + '"></div>' +
     '<div><label>금액 (원)</label><input id="f_금액" inputmode="numeric" value="' + (a ? a.toLocaleString('ko-KR') : '') + '" oninput="ffAmt(this)" placeholder="0"></div></div>' +
     '<label>항목</label><input id="f_항목" list="dl_fi" value="' + esc(r.항목 || '') + '" placeholder="' + (isIn ? '예) 교회 예산, 후원' : '예) 간식비, 수련회') + '"><datalist id="dl_fi">' + items.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' +
     '<label>내용</label><input id="f_내용" value="' + esc(r.내용 || '') + '" placeholder="' + (isIn ? '예) ○○○ 집사님 후원' : '예) 11/17 주일 간식 (피자)') + '">' +
-    '<div class="row"><div><label>결제</label>' + opt('f_결제', r.결제, ['현금', '카드', '계좌이체', '기타']) + '</div><div><label>영수증</label>' + opt('f_영수증', r.영수증, ['있음', '없음', '제출 예정', '해당 없음']) + '</div></div>' +
+    '<div class="row"><div><label>결제</label>' + sel('f_결제', r.결제, optWith('회계결제', r.결제)) + '</div><div><label>영수증</label>' + sel('f_영수증', r.영수증, optWith('회계영수증', r.영수증)) + '</div></div>' +
     '<label>비고</label><input id="f_비고" value="' + esc(r.비고 || '') + '">' +
     (FF.rec.기록자 ? '<p class="muted" style="margin:.4rem 0 0">기록 ' + esc(FF.rec.기록자) + (FF.rec.기록일시 ? ' · ' + esc(FF.rec.기록일시) : '') + '</p>' : '') +
     '<button class="btn" style="margin-top:.8rem" onclick="saveFin()">저장</button>' +
@@ -6423,7 +6534,7 @@ function finCalc(d, pk) {
   var before = R.filter(function (r) { return (r.날짜 || '') < rg[0]; });
   var L = R.filter(function (r) { return r.날짜 >= rg[0] && r.날짜 <= rg[1]; }).sort(function (a, b) { return -finSort(a, b); });
   var upto = R.filter(function (r) { return (r.날짜 || '') <= rg[1]; });
-  var G = FG.map(function (g) { var b = finCarry(d, g) + finSum(before, '수입', g) - finSum(before, '지출', g), i = finSum(L, '수입', g), o = finSum(L, '지출', g); return [g, b, i, o, b + i - o]; });
+  var G = fgOf(d).map(function (g) { var b = finCarry(d, g) + finSum(before, '수입', g) - finSum(before, '지출', g), i = finSum(L, '수입', g), o = finSum(L, '지출', g); return [g, b, i, o, b + i - o]; });
   var T = G.reduce(function (a, x) { return [a[0], a[1] + x[1], a[2] + x[2], a[3] + x[3], a[4] + x[4]]; }, ['합계', 0, 0, 0, 0]);
   var byItem = function (kind) {
     var m = {}, order = [];
@@ -6448,7 +6559,7 @@ function finReport(d, p) {
   var html = '<div class="report" id="report"><h2>' + esc(APP_SUB) + ' ' + esc(S.boot.year) + '년 회계 보고 · ' + esc(periodName(pk)) + '</h2>' +
     '<p class="muted" style="margin:.2rem 0 0">' + esc(fmtD(c.rg[0])) + ' ~ ' + esc(fmtD(c.rg[1].replace(/-31$/, '-' + new Date(+c.rg[1].slice(0, 4), +c.rg[1].slice(5, 7), 0).getDate()))) + ' · 작성 ' + esc(todayStr()) + ' ' + esc(S.user) + '</p>' +
     '<h4>1. 재원별 요약</h4><table class="ftbl"><thead><tr><th>재원</th><th>이월</th><th>수입</th><th>지출</th><th>잔액</th></tr></thead><tbody>' +
-    c.G.map(function (x) { return '<tr><th>' + x[0] + '</th><td>' + won(x[1]) + '</td><td>' + won(x[2]) + '</td><td>' + won(x[3]) + '</td><td><b>' + won(x[4]) + '</b></td></tr>'; }).join('') +
+    c.G.map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + won(x[1]) + '</td><td>' + won(x[2]) + '</td><td>' + won(x[3]) + '</td><td><b>' + won(x[4]) + '</b></td></tr>'; }).join('') +
     '</tbody><tfoot><tr><th>합계</th><td>' + won(c.T[1]) + '</td><td>' + won(c.T[2]) + '</td><td>' + won(c.T[3]) + '</td><td>' + won(c.T[4]) + '</td></tr></tfoot></table>' +
     '<h4>2. 수입 내역</h4>' + itemTbl(c.inc, '이 기간 수입이 없어요') +
     '<h4>3. 지출 내역</h4>' + itemTbl(c.out, '이 기간 지출이 없어요') +
@@ -6466,7 +6577,7 @@ function finCsv() {
   var pk = S.params.pk || 'all', c = finCalc(S.params._data, pk);
   var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var head = ['날짜', '구분', '재원', '항목', '내용', '금액', '결제', '영수증', '비고', '기록자'];
-  var lines = [head.join(',')].concat(c.G.filter(function (x) { return x[1]; }).map(function (x) { return [c.rg[0], '이월', x[0], '이월금', '', x[1], '', '', '', ''].join(','); })).concat(c.L.map(function (r) { return head.map(function (h) { return q(h === '금액' ? amt(r) : r[h]); }).join(','); }));
+  var lines = [head.join(',')].concat(c.G.filter(function (x) { return x[1]; }).map(function (x) { return [c.rg[0], '이월', q(x[0]), '이월금', '', x[1], '', '', '', ''].join(','); })).concat(c.L.map(function (r) { return head.map(function (h) { return q(h === '금액' ? amt(r) : r[h]); }).join(','); }));
   var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'HERE_회계_' + S.boot.year + '_' + periodName(pk) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

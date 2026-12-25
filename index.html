@@ -6058,7 +6058,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225111734';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225112019';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6864,7 +6864,7 @@ VIEWS.admStuApp = function (p) {
     return '<tr><td>' + esc(shortD(r.날짜)) + '</td><td>' + esc(r.시각) + '</td><td class="l"><b>' + esc(r.이름) + '</b></td><td>' + esc(r.반) + '</td><td class="l">' + esc(r.종류 === '다른 예배' ? r.예배 : r.종류) + '</td><td>' + (r.거리 ? esc(r.거리) + 'm' : '') + '</td><td class="note">' + esc(r.메모) + '</td></tr>';
   }).join('') + '</tbody></table></div>' : '<div class="empty">아직 학생 기록이 없어요</div>';
   return topbar('학생 앱 (테스트)') +
-    '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 내 번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 다른 친구의 연락처 · 생일과 선생님 자료(출석부 · 면담)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
+    '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 내 번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 전화번호와 생일은 우리 반 친구와 담임 선생님 것만 보여요. 선생님 자료(출석부 · 면담 · 보호자)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
     (d.from ? '<div class="hint" style="margin-top:.5rem">' + esc(d.from) + '년에 정한 값을 그대로 쓰고 있어요. 여기서 저장하면 ' + esc(S.boot.year) + '년 값으로 따로 정해져요.</div>' : '') +
     '<div class="card"><label>처음 비밀번호 (아직 내 번호를 안 정한 학생 · 숫자 4자리)</label><input id="sa_pw" inputmode="numeric" maxlength="4" value="' + esc(d.pw) + '">' +
     '<label>교회 주소 또는 구글 지도 링크</label><div class="row"><input id="sa_addr" value="' + esc(d.addr || '서울특별시 양천구 신월로 270') + '" placeholder="예: 서울특별시 양천구 신월로 270 · 또는 지도 공유 링크"><button class="btn light small" style="flex:0 0 auto" onclick="stuGeoFind()">' + ic('search') + ' 찾기</button></div>' +

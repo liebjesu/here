@@ -1396,8 +1396,8 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
   --ci-sky:#ff8f78;--ci-blue:#ffc24d;--mixt:#fff;
   --sky1:#15173a;--sky2:#43408c;--hill:#2f6b5b;--hill2:#3d8069;--hink:#fff6e3;--g0:#5e3f68;--g1:#30594f;--g2:#4a4286;--g3:#5f4c50}
 [data-d=cute]{--r:26px;--r-sm:18px;--r-btn:20px;--shadow:0 4px 0 var(--edge)}
-[data-d=cute] body{font-family:"NanumSquareRound","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;font-weight:700}
-[data-d=cute] :is(.welcome b,.welcome .wb,.mg-h,.main-att b,.wk-bl b,.top h1,.card h3,.sh-h,.sh-week h3,.stat-big b,.sh-stat b,.lc-home>b,.icard .ih b,h2,h3,.datebar .d,.ver .vb,.stu .tg b){font-family:"Bagel Fat One",Jua,sans-serif;font-weight:400;letter-spacing:0}
+[data-d=cute] body{font-family:"NanumSquareRound","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;font-weight:700;letter-spacing:-.025em}
+[data-d=cute] :is(.welcome b,.welcome .wb,.mg-h,.main-att b,.wk-bl b,.top h1,.card h3,.sh-h,.sh-week h3,.stat-big b,.sh-stat b,.lc-home>b,.icard .ih b,h2,h3,.datebar .d,.ver .vb,.stu .tg b){font-family:Jua,"NanumSquareRound",sans-serif;font-weight:400;letter-spacing:-.015em}
 [data-d=cute] :is(.btn,.chip,.ptabs button,.mt b,.sh-feat .ft b,.bnav button){font-family:Jua,"NanumSquareRound",sans-serif!important;font-weight:400!important;letter-spacing:0}
 [data-d=cute] svg.ic{stroke-width:2.8}
 /* 하늘 */
@@ -1597,10 +1597,10 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
 [data-d] :is(button,a,[role=button]):focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 [data-d] .xdbar .chip{display:inline-flex;align-items:center;gap:.35rem}[data-d] .xdbar .chip .tic{width:1.15em;height:1.15em;vertical-align:0}
 [data-d] .hd{gap:.3rem}
-/* ② 양떼목장: 종이빛 크림, 얇은 테두리 + 부드러운 그림자. 큰 제목은 통통하게(Bagel), 이름 · 날짜 · 작은 제목은 또렷하게(Jua) */
+/* ② 양떼목장: 종이빛 크림, 얇은 테두리 + 부드러운 그림자. 제목 · 이름 · 단추는 모두 Jua, 본문은 나눔스퀘어라운드(GPT 시안 그대로) */
 [data-d=cute][data-m=light]{--card:#fffdf8;--soft:#fff0d9;--ink:#3f2d25;--sub:#6b5347;--line:#ecdac4;--edge:#e3c9a7}
 [data-d=cute][data-m=dark]{--bg:#1f2239;--card:#2c3050;--soft:#373c60;--ink:#fff5e8;--sub:#d0cbdc;--line:#474d74;--edge:#161930}
-[data-d=cute] :is(.lc-home>b,.icard .ih b,.stu .tg b,.datebar .d,.card h3){font-family:Jua,"NanumSquareRound",sans-serif;font-weight:400;letter-spacing:-.01em}
+
 [data-d=cute] #app :is(.icard,.wkc,.card,.sh-stat,.sh-week,.sh-sea,.sh-cls){border-width:1.5px;box-shadow:0 3px 0 var(--edge),0 8px 20px rgba(89,57,30,.07)}
 [data-d=cute] #app :is(.stu,.list-item,.datebar){border-width:1.5px;box-shadow:0 3px 0 var(--edge)}
 [data-d=cute] #app .stu.p{box-shadow:0 3px 0 var(--ok-strong)}
@@ -1636,11 +1636,11 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
 #app .dgb i{display:flex;align-items:center;justify-content:center;width:100%;height:3.1rem;margin-bottom:.25rem;border-radius:9px!important;font-style:normal}
 #app .dgb u{text-decoration:none;font-size:1.5rem;font-weight:800;line-height:1}
 #app .dgb.orig i{background:#142b50;color:#fff}#app .dgb.cute i{background:linear-gradient(#8fd6ff 58%,#8fd15a 58%);color:#1d3c57}#app .dgb.classic i{background:#f5f2e9;color:#1d1b17;border:1px solid #1d1b17;border-top-width:4px}
-#app .dgb.cute u{font-family:"Bagel Fat One",Jua,sans-serif;font-weight:400}#app .dgb.classic u{font-family:"Noto Serif KR",Batang,serif;font-weight:900}
+#app .dgb.cute u{font-family:Jua,sans-serif;font-weight:400}#app .dgb.classic u{font-family:"Noto Serif KR",Batang,serif;font-weight:900}
 .dgb b{font-size:.88rem;overflow-wrap:anywhere}.dgb small{font-size:.7rem;color:var(--sub);line-height:1.3}
 .dm{display:flex;gap:.5rem;margin-top:.55rem}.dm button{flex:1;min-height:40px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700}.dm button.on{background:var(--navy);color:var(--on);border-color:var(--navy)}
 /* 주보 · 보고서 종이는 어느 디자인에서도 원래 모습 */
-[data-d] :is(.bl,.rp){font-weight:400}[data-d] :is(.bl,.rp) :is(h1,h2,h3){font-family:inherit}
+[data-d] :is(.bl,.rp){font-weight:400}[data-d=cute] :is(.bl-wrap,.rp-wrap){letter-spacing:-.01em}[data-d] :is(.bl,.rp) :is(h1,h2,h3){font-family:inherit}
 /* 안내 글: 그림이 없으면 한 덩어리 글로 (굵은 글씨마다 칸이 쪼개지지 않게) */
 .hint:not(:has(>svg,>img)),.hint.warm:not(:has(>svg,>img)){display:block}
 p>svg.ic,p>.tic{display:inline-block!important;vertical-align:-.25em;margin-right:.15em}
@@ -1859,7 +1859,7 @@ var ICONS = {
 };
 /* ===== 디자인 고르기 (이 기기에만 저장: hs_dsg · hs_mode) ===== */
 var DSG = [['orig', '오리지날', '깔끔한 지금 모습'], ['cute', '양떼목장', '귀여운 양과 그림 아이콘'], ['classic', 'Newspaper', '신문처럼 또렷하게']];
-var DSG_FONT = { cute: ['https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Jua&display=swap', 'https://cdn.jsdelivr.net/gh/moonspam/NanumSquare@2.0/nanumsquareround.css'],
+var DSG_FONT = { cute: ['https://fonts.googleapis.com/css2?family=Jua&display=swap', 'https://cdn.jsdelivr.net/gh/moonspam/NanumSquare@2.0/nanumsquareround.css'],
   classic: ['https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700;900&family=Playfair+Display:ital,wght@0,900;1,700&display=swap'] };
 var TIC_URL = {};
 function dsg() { return document.documentElement.getAttribute('data-d') || 'orig'; }
@@ -5915,7 +5915,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225102246';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225103308';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

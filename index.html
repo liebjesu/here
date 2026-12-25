@@ -1641,8 +1641,72 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
 :is(#app,#modal) .dgb.cute u{font-family:Jua,sans-serif;font-weight:400}:is(#app,#modal) .dgb.classic u{font-family:"Noto Serif KR",Batang,serif;font-weight:900}
 .dgb b{font-size:.88rem;overflow-wrap:anywhere}.dgb small{font-size:.7rem;color:var(--sub);line-height:1.3}
 .dm{display:flex;gap:.5rem;margin-top:.55rem}.dm button{flex:1;min-height:40px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700}.dm button.on{background:var(--navy);color:var(--on);border-color:var(--navy)}
-/* 주보 · 보고서 종이는 어느 디자인에서도 원래 모습 */
-[data-d] :is(.bl,.rp){font-weight:400}[data-d=cute] :is(.bl-wrap,.rp-wrap){letter-spacing:-.01em}[data-d] :is(.bl,.rp) :is(h1,h2,h3){font-family:inherit}
+/* 보고서 종이는 어느 디자인에서도 원래 모습 (주보는 디자인마다 따로: b-orig · b-cute · b-classic) */
+[data-d] :is(.bl.b-orig,.rp){font-weight:400}[data-d=cute] :is(.bl-wrap,.rp-wrap){letter-spacing:-.01em}[data-d] :is(.bl,.rp) :is(h1,h2,h3){font-family:inherit}
+/* ============================================================ 주보 종이도 디자인마다 따로 (.bl 에 b-orig · b-cute · b-classic)
+   밝게/어둡게와 상관없이 같은 종이색 · 이미지로 저장해도 보이는 그대로 */
+/* 양떼목장 */
+.bl.b-cute{background:#fff7e8;color:#4a2f27;font-family:"NanumSquareRound","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;font-weight:700;padding-bottom:0}
+.bl.b-cute :is(.bl-logo,.bl-ttl h1,.bl-ttl small,.bl-h b,.bl-song b,.bl-song i,.bl-roles b,.bl-lc-b b,.bl-prev b,.bl-ol li i,.bl-md span,.bl-ft b,.bl-bd span,.bl-date){font-family:Jua,"NanumSquareRound",sans-serif;font-weight:400;letter-spacing:0}
+.b-cute .bl-hd{background:linear-gradient(#9bdcff,#d9f4ff 62%,#eefaff);color:#1d3c57;padding:24px 26px 124px}
+.b-cute .bl-hd:before{right:-60px;top:auto;bottom:-150px;width:400px;height:220px;background:#b5e37f}
+.b-cute .bl-hd:after{left:-90px;bottom:-190px;width:480px;height:250px;background:#8fd15a}
+.b-cute .bl-cl{position:absolute;width:74px;height:24px;border-radius:99px;background:#fff}.b-cute .bl-cl:before{content:"";position:absolute;left:16px;top:-15px;width:36px;height:36px;border-radius:50%;background:#fff}
+.b-cute .bl-cl.c1{right:158px;top:62px}.b-cute .bl-cl.c2{right:36px;top:104px;width:56px;height:18px}.b-cute .bl-cl.c2:before{left:12px;top:-11px;width:27px;height:27px}
+.b-cute .bl-shp{position:absolute;right:30px;bottom:12px;width:100px;height:104px;background:var(--sheep) center bottom/contain no-repeat;z-index:2}
+.b-cute .bl-shp.s2{right:auto;left:34px;bottom:12px;width:56px;height:58px;background-image:var(--lamb)}
+.b-cute .bl-top{color:#2c5878;letter-spacing:.06em}.b-cute .bl-logo{font-size:46px;color:#1d3c57}.b-cute .bl-logo i{color:#ff6b4a}.b-cute .bl-logo span{color:#b8371f;font-size:17px;letter-spacing:.12em}
+.b-cute .bl-date{font-size:17px;color:#1d3c57}
+.b-cute .bl-lc{background:#fff;color:#4a2f27}.b-cute .bl-lc i{box-shadow:0 0 0 2px #f1dcc3}
+.b-cute .bl-ttl{margin-top:18px;background:#fff;border-radius:28px;padding:18px 22px 20px;box-shadow:0 6px 0 rgba(44,88,120,.16);position:relative;z-index:2}
+.b-cute .bl-ttl:after{content:"";position:absolute;right:70px;bottom:-15px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:17px solid #fff}.b-cute .bl-ttl:has(+.bl-q):after{display:none}
+.b-cute .bl-ttl small{background:#ff6b4a;color:#3d1208;font-size:14px;padding:4px 13px}.b-cute .bl-ttl h1{color:#4a2f27;font-size:36px;line-height:1.25}.b-cute .bl-ttl p{color:#85655a;font-weight:800}
+.b-cute .bl-q{margin-top:12px;border:0;border-radius:18px;background:#fff0c9;color:#6b4300;font-size:15.5px;font-weight:800;padding:11px 15px;position:relative}.b-cute .bl-q:after{content:"";position:absolute;right:44px;bottom:-12px;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:14px solid #fff0c9}
+.b-cute .bl-sec{margin:16px 16px 0;border-radius:28px;border:2.5px solid #f1dcc3;box-shadow:0 5px 0 #e9cdaa;padding:16px 18px 18px}
+.b-cute .bl-two{margin:16px 16px 0;gap:12px}.b-cute .bl-two>.bl-sec{margin:0}
+.b-cute .bl-h{flex-direction:row;align-items:center;gap:9px;margin-bottom:11px}.b-cute .bl-h b{font-size:23px;line-height:1.2}
+.b-cute .bl-h>:is(.tic,.ic){width:40px;height:40px;flex:none;display:block;object-fit:contain;margin:0}
+.b-cute .bl-roles{gap:9px}.b-cute .bl-roles div{border-radius:18px;background:#ffe0d8}.b-cute .bl-roles div:nth-child(3n+2){background:#dff3c8}.b-cute .bl-roles div:nth-child(3n){background:#ffecbb}.b-cute .bl-roles div:nth-child(4){background:#e8dfff}.b-cute .bl-roles div:nth-child(5){background:#dff1ff}
+.b-cute .bl-roles small{color:#6b4a3f}.b-cute .bl-roles b{font-size:18px}
+.b-cute .bl-vs{background:#e4f6cf;color:#2f4a16;border-radius:22px;font-weight:800;font-size:15.5px}
+.b-cute .bl-md{border-radius:22px;background:#eaf6ff;padding:14px 16px}.b-cute .bl-md.m신학{background:#f0eaff}.b-cute .bl-md.m적용{background:#fff0c9;border:0}
+.b-cute .bl-md span{font-size:14.5px;padding:3px 12px}.b-cute .bl-md span i{font-family:"NanumSquareRound",sans-serif;font-size:12px;font-weight:800;opacity:.99}
+.b-cute .bl-md.m성경 span{background:#a9dbff;color:#133a5a}.b-cute .bl-md.m신학 span{background:#cdbcff;color:#33206b}.b-cute .bl-md.m적용 span{background:#ffc24d;color:#4a2c00}
+.b-cute :is(.bl-md p,.bl-pm,.bl-prev p,.bl-lcs p){color:#4a2f27;font-weight:700}.b-cute .bl-md.m적용 p{color:#4a2f27}
+.b-cute .bl-lcs{border-top:2.5px solid #f1dcc3}.b-cute .bl-lc-b:before{width:18px;height:18px}.b-cute .bl-lc-b b{font-size:19px}.b-cute .bl-lc-sp{border-radius:18px}.b-cute .bl-lcs .bl-lc-pk{color:#b8371f}
+.b-cute .bl-song{border-bottom:2px dashed #f1dcc3}.b-cute .bl-song:last-child{border-bottom:0}.b-cute .bl-song b{font-size:18px}.b-cute .bl-song i{width:32px;height:32px;font-size:16px;background:#ffd9d0;color:#7a2414}.b-cute .bl-song:nth-child(3n+2) i{background:#d5f0b8;color:#2d5212}.b-cute .bl-song:nth-child(3n) i{background:#e0d5ff;color:#3d2a7a}
+.b-cute .bl-ol li{border-bottom:2px dashed #f1dcc3;padding-left:42px;font-weight:700}.b-cute .bl-ol li:last-child{border-bottom:0}.b-cute .bl-ol li i{width:30px;height:30px;top:6px;font-size:16px;background:#8fd15a;color:#20400a}
+.b-cute .bl-prev{border-left:0;padding-left:0}.b-cute .bl-prev b{font-size:20px}.b-cute .bl-prev small{color:#85655a}
+.b-cute .bl-ul li{border-bottom:2px dashed #f1dcc3;font-weight:700;padding-left:20px}.b-cute .bl-ul li:last-child{border-bottom:0}.b-cute .bl-ul li:before{background:#ff8f78;width:9px;height:9px;top:13px}
+.b-cute .bl-bd span{background:#ffe0e6;color:#8f1f45;font-size:17px}
+.b-cute .bl-ft{position:relative;overflow:hidden;margin-top:26px;padding:46px 20px 20px;color:#20400a;font-weight:800}.b-cute .bl-ft:before{content:"";position:absolute;left:-60px;right:-60px;top:0;height:260px;border-radius:50%/60px;background:#8fd15a}
+.b-cute .bl-ft>*{position:relative}.b-cute .bl-ft b{font-size:26px;color:#1d3c57}.b-cute .bl-ft i{color:#b8371f}
+/* Newspaper */
+.bl.b-classic{background:#fbfaf6;color:#141311;font-family:"Noto Serif KR","NanumMyeongjo",Batang,serif;font-weight:500;letter-spacing:-.025em;padding:20px 26px 0}
+.b-classic .bl-hd{overflow:visible;background:none;color:#141311;padding:0;text-align:center}.b-classic .bl-hd:before,.b-classic .bl-hd:after{display:none}
+.b-classic .bl-top{color:#5a5750;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #141311;padding-bottom:6px}.b-classic .bl-smp{background:#a8201a;color:#fff;border-radius:0}
+.b-classic .bl-logo{margin:6px 0 4px;font-family:"Playfair Display","Noto Serif KR",serif;font-size:92px;font-weight:900;letter-spacing:-.02em;line-height:1.1}.b-classic .bl-logo i{color:#a8201a}
+.b-classic .bl-dl{display:flex;justify-content:space-between;align-items:center;border-top:4px solid #141311;border-bottom:1px solid #141311;padding:6px 2px;font-size:13px;font-weight:700}
+.b-classic .bl-date{margin:0;font-size:13px;color:#141311}.b-classic .bl-lc{margin:0;padding:0;background:none;color:#141311;font-size:13px}.b-classic .bl-lc i{border-radius:0;width:10px;height:10px;box-shadow:0 0 0 1px #141311}
+.b-classic .bl-ttl{margin-top:20px}.b-classic .bl-ttl small{background:none;border-radius:0;color:#a8201a;padding:0;font-size:14px;letter-spacing:.2em}
+.b-classic .bl-ttl h1{color:#141311;font-size:45px;line-height:1.22;margin:4px 0 10px;font-weight:900;letter-spacing:-.055em}.b-classic .bl-ttl p{color:#5a5750;font-size:15px;font-weight:600}
+.b-classic .bl-q{margin:16px 0 0;background:none;border:0;border-top:1px solid #141311;border-bottom:1px solid #141311;border-radius:0;color:#141311;font-size:18px;font-weight:700;padding:13px 24px;line-height:1.55}
+.b-classic .bl-sec{margin:22px 0 0;background:none;border-radius:0;border-top:3px solid #141311;padding:0}
+.b-classic .bl-h{flex-direction:row;justify-content:space-between;align-items:baseline;border-top:1px solid #141311;margin:3px 0 10px;padding-top:7px}.b-classic .bl-h em{order:2;font-family:"Playfair Display",serif;font-style:italic;font-weight:700;font-size:14px;letter-spacing:.02em;color:#a8201a}.b-classic .bl-h b{font-size:22px;letter-spacing:-.05em}
+.b-classic .bl-roles{display:flex;gap:0;border-bottom:1px solid #cfcbbf;padding-bottom:10px}.b-classic .bl-roles div{flex:1;background:none;border-radius:0;padding:0 6px;text-align:center}.b-classic .bl-roles div+div{border-left:1px solid #cfcbbf}.b-classic .bl-roles small{color:#5a5750}.b-classic .bl-roles b{font-size:16px;overflow-wrap:anywhere}
+.b-classic .bl-vs{background:none;color:#141311;border-radius:0;border:1px solid #141311;padding:14px 18px;font-size:16.5px;text-align:center;margin-bottom:14px}
+.b-classic .bl-mds{display:flex}.b-classic .bl-mds .bl-md{flex:1;min-width:0;padding:0 15px 0 0;margin:0}.b-classic .bl-mds .bl-md+.bl-md{border-left:1px solid #cfcbbf;padding:0 0 0 15px}
+.b-classic .bl-md{background:none;border-radius:0;padding:0}.b-classic .bl-md:is(.m성경,.m신학,.m적용) span{display:block;background:none;color:#141311;padding:0;border-radius:0;font-size:17px;line-height:1.35}.b-classic .bl-md span i{display:block;font-size:12.5px;color:#5a5750;font-weight:600;opacity:1}
+.b-classic :is(.bl-md p,.bl-pm,.bl-prev p,.bl-lcs p){color:#141311;font-size:14.5px;line-height:1.75;font-weight:500}
+.b-classic .bl-dc{float:left;font-weight:900;font-size:46px;line-height:46px;padding:3px 7px 0 0;color:#a8201a}
+.b-classic .bl-md.m적용{background:#f1efe7;border:0;border-left:4px solid #a8201a;padding:11px 14px}.b-classic .bl-md.m적용 p{color:#141311;font-weight:600}
+.b-classic .bl-lcs{border-top:3px solid #141311}.b-classic .bl-lc-b:before{border-radius:0}.b-classic .bl-lc-b small{background:none;color:#5a5750;padding:0;border-radius:0}.b-classic .bl-lc-sp{background:#f1efe7;border-radius:0}.b-classic .bl-lc-sp b{color:#a8201a}.b-classic .bl-lc-sp span{color:#5a5750}.b-classic .bl-lcs .bl-lc-pk{color:#a8201a}
+.b-classic .bl-song{border-bottom:1px solid #cfcbbf;padding:7px 0}.b-classic .bl-song i{background:none;border-radius:0;color:#a8201a;font-family:"Playfair Display","Noto Serif KR",serif;font-size:21px;width:26px;height:26px}.b-classic .bl-song b{font-weight:700;font-size:16.5px}.b-classic .bl-song small{background:none;border:1px solid #a8201a;border-radius:0;color:#a8201a;padding:0 7px}
+.b-classic .bl-ol li{border-bottom:1px solid #cfcbbf;font-size:15px;font-weight:600;padding-left:36px}.b-classic .bl-ol li:last-child{border-bottom:0}.b-classic .bl-ol li i{background:none;color:#a8201a;font-family:"Playfair Display","Noto Serif KR",serif;font-size:28px;top:5px;border-radius:0}
+.b-classic .bl-prev{border-left:0;padding-left:0}.b-classic .bl-prev b{font-size:19px;letter-spacing:-.04em}.b-classic .bl-prev small{color:#5a5750}
+.b-classic .bl-ul li{border-bottom:1px solid #cfcbbf;font-weight:500;padding-left:15px}.b-classic .bl-ul li:last-child{border-bottom:0}.b-classic .bl-ul li:before{background:#141311;border-radius:0;width:6px;height:6px;top:15px;left:0}
+.b-classic .bl-two{margin:22px 0 0;gap:22px}.b-classic .bl-two>.bl-sec{margin:0}.b-classic .bl-bd span{background:none;border:1px solid #141311;border-radius:0;color:#141311;font-weight:700}
+.b-classic .bl-ft{margin-top:26px;border-top:4px solid #141311;padding:12px 0 18px;color:#5a5750}.b-classic .bl-ft b{font-family:"Playfair Display",serif;color:#141311;font-size:24px}.b-classic .bl-ft i{color:#a8201a}
 /* 안내 글: 그림이 없으면 한 덩어리 글로 (굵은 글씨마다 칸이 쪼개지지 않게) */
 .hint:not(:has(>svg,>img)),.hint.warm:not(:has(>svg,>img)){display:block}
 p>svg.ic,p>.tic{display:inline-block!important;vertical-align:-.25em;margin-right:.15em}
@@ -5479,9 +5543,12 @@ function blData(d, date) {
 }
 function blLines(t) { return String(t || '').split('\n').map(function (x) { return x.replace(/^[\s·•\-*]+/, '').trim(); }).filter(Boolean); }
 function blPara(t) { return esc(t).replace(/\n/g, '<br>'); }
-/** 주보 한 장 (이미지로도 그대로 나감) */
+var BL_IC = { 'WORSHIP': ['pray', '기도·봉헌'], 'CHURCH YEAR': ['calendar', '교회력'], 'WORD': ['book'], 'SHARING': ['chat', '은혜나눔'], 'PRAISE': ['music', '찬양팀'], 'LAST WEEK': ['star'], 'NEWS': ['megaphone'], 'PRAY': ['pray'], 'BDAY': ['cake'] };
+/** 주보 한 장 (이미지로도 보이는 그대로 나감) */
 function blHtml(B) {
-  var d = parseD(B.date), no = 0, sec = function (en, ko, body, cls) { return body ? '<div class="bl-sec' + (cls ? ' ' + cls : '') + '"><div class="bl-h"><em>' + ('0' + (++no)).slice(-2) + ' ' + en + '</em><b>' + ko + '</b></div>' + body + '</div>' : ''; };
+  var K = dsg(), cute = K === 'cute', news = K === 'classic';   // 주보도 고른 디자인대로 (모양은 CSS b-orig · b-cute · b-classic)
+  var d = parseD(B.date), no = 0, tic = function (en) { var x = BL_IC[en]; return cute && x ? ic(x[0], x[1]) : ''; };
+  var sec = function (en, ko, body, cls) { return body ? '<div class="bl-sec' + (cls ? ' ' + cls : '') + '"><div class="bl-h">' + (cute ? tic(en) : '<em>' + (news ? en.charAt(0) + en.slice(1).toLowerCase() : ('0' + (++no)).slice(-2) + ' ' + en) + '</em>') + '<b>' + ko + '</b></div>' + body + '</div>' : ''; };
   var L = B.lc || lcInfo(B.date), LCx = LC[L.key];
   var lcBody = '<div class="bl-lc-b" style="--lc:' + L.hex + '"><b>' + esc(L.name) + '</b><small>' + esc(L.color) + '</small></div><p>' + esc(LCx.짧게) + '</p>' +
     L.sp.map(function (s) { return '<p class="bl-lc-sp"><b>' + esc(s) + '</b> ' + esc(LC_SP[s].짧게) + '<br><span>' + esc(LC_SP[s].성경) + '</span></p>'; }).join('') +
@@ -5489,15 +5556,17 @@ function blHtml(B) {
   var share = blLines(B.나눔질문).map(function (x, i) { return '<li><i>' + (i + 1) + '</i>' + esc(x.replace(/^\d+\s*[.)]\s*/, '')) + '</li>'; }).join('');
   var role = function (k, v) { return v ? '<div><small>' + k + '</small><b>' + esc(v) + '</b></div>' : ''; };
   var roles = role('찬양 인도', B.인도) + role('대표 기도', B.기도) + role('말씀', B.설교자) + role('봉헌', B.봉헌) + role('사회', B.사회);
-  var md = BL_MD.map(function (m) { var t = m[0] === '신학' ? [B.묵상_역사, B.묵상_신학].filter(function (x) { return String(x || '').trim(); }).join(' ') : B['묵상_' + m[0]]; return t ? '<div class="bl-md ' + 'm' + m[0] + '"><span>' + m[1] + '<i>' + m[2] + '</i></span><p>' + blPara(t) + '</p></div>' : ''; }).join('');
+  var md = BL_MD.map(function (m) { var t = m[0] === '신학' ? [B.묵상_역사, B.묵상_신학].filter(function (x) { return String(x || '').trim(); }).join(' ') : B['묵상_' + m[0]]; return t ? '<div class="bl-md ' + 'm' + m[0] + '"><span>' + m[1] + '<i>' + m[2] + '</i></span><p>' + (news && m[0] === '성경' && /^[가-힣]/.test(t) ? '<b class="bl-dc">' + t.charAt(0) + '</b>' + blPara(t.slice(1)) : blPara(t)) + '</p></div>' : ''; }).join('');
+  if (news && md) md = '<div class="bl-mds">' + md + '</div>';
   var songs = B.songs.map(function (s, i) { return '<div class="bl-song"><i>' + (s[1] ? '♪' : i + 1) + '</i><b>' + esc(s[0]) + '</b>' + (s[1] ? '<small>' + s[1] + ' 찬양</small>' : '') + '</div>'; }).join('');
   var ad = blLines(B.광고).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
   var pray = blLines(B.기도제목).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
   var pv = B.prev;
-  return '<div class="bl">' +
-    '<div class="bl-hd"><div class="bl-top"><span>MOKMIN HIGH SCHOOL · No.' + B.no + '</span>' + (B.sample ? '<span class="bl-smp">샘플</span>' : '<span>' + d.getFullYear() + '</span>') + '</div>' +
-      '<div class="bl-logo">HERE<i>.</i> <span>WEEKLY</span></div><div class="bl-date">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주일 · 목민교회 고등부</div>' +
-      '<div class="bl-lc" style="--lc:' + L.hex + '"><i></i>' + esc(L.label) + '</div>' +
+  var dt = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주일', lcTag = '<div class="bl-lc" style="--lc:' + L.hex + '"><i></i>' + esc(L.label) + '</div>', yr = B.sample ? '<span class="bl-smp">샘플</span>' : '<span>' + d.getFullYear() + '</span>';
+  return '<div class="bl b-' + K + '"><div class="bl-hd">' +
+      (cute ? '<i class="bl-cl c1"></i><i class="bl-cl c2"></i><i class="bl-shp"></i><i class="bl-shp s2"></i>' : '') +
+      (news ? '<div class="bl-top"><span>제' + B.no + '호</span><span>목민교회 고등부 주보</span>' + yr + '</div><div class="bl-logo">HERE<i>.</i></div><div class="bl-dl"><div class="bl-date">' + d.getFullYear() + '년 ' + dt + '</div>' + lcTag + '</div>'
+        : '<div class="bl-top"><span>MOKMIN HIGH SCHOOL · No.' + B.no + '</span>' + yr + '</div><div class="bl-logo">HERE<i>.</i> <span>WEEKLY</span></div><div class="bl-date">' + dt + ' · 목민교회 고등부</div>' + lcTag) +
       (B.설교제목 ? '<div class="bl-ttl"><small>오늘의 말씀</small><h1>' + esc(B.설교제목) + '</h1><p>' + esc(B.본문) + (B.설교자 ? ' &nbsp;·&nbsp; ' + esc(B.설교자) : '') + '</p></div>' : '') +
       (B.한마디 ? '<div class="bl-q">' + blPara(B.한마디) + '</div>' : '') + '</div>' +
     sec('WORSHIP', '오늘의 예배', roles ? '<div class="bl-roles">' + roles + '</div>' : '') +
@@ -5509,16 +5578,17 @@ function blHtml(B) {
       (pv.설교묵상 ? '<div class="bl-md m적용 bl-pmd"><span>묵상<i>한 주 동안 되새겨요</i></span><p>' + blPara(pv.설교묵상) + '</p></div>' : '')) : '') +
     sec('NEWS', '광고', ad ? '<ul class="bl-ul">' + ad + '</ul>' : '') +
     (pray || B.bdays.length ? '<div class="bl-two">' +
-      (pray ? '<div class="bl-sec"><div class="bl-h"><b>함께 기도해요</b></div><ul class="bl-ul">' + pray + '</ul></div>' : '') +
-      (B.bdays.length ? '<div class="bl-sec bl-bd"><div class="bl-h"><b>이번 주 생일 축하해요</b></div><div>' + B.bdays.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div></div>' : '') + '</div>' : '') +
-    '<div class="bl-ft"><b>HERE<i>.</i></b> 여기, 우리가 함께 예배해요 · 대한예수교장로회 목민교회 고등부</div></div>';
+      (pray ? '<div class="bl-sec"><div class="bl-h">' + tic('PRAY') + '<b>함께 기도해요</b></div><ul class="bl-ul">' + pray + '</ul></div>' : '') +
+      (B.bdays.length ? '<div class="bl-sec bl-bd"><div class="bl-h">' + tic('BDAY') + '<b>이번 주 생일 축하해요</b></div><div>' + B.bdays.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div></div>' : '') + '</div>' : '') +
+    '<div class="bl-ft"><b>HERE<i>.</i></b><span>여기, 우리가 함께 예배해요 · 대한예수교장로회 목민교회 고등부</span></div></div>';
 }
 function fitBl() {
   var w = $('blWrap'), s = $('blSheet'); if (!w || !s) return;
   var k = Math.min(1, w.clientWidth / BL_W);
   s.style.transform = 'scale(' + k + ')'; w.style.height = Math.ceil(s.offsetHeight * k) + 'px';
 }
-window.addEventListener('resize', function () { if (S.view === 'bulletin') fitBl(); });
+window.addEventListener('resize', fitBl);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitBl);   // 글꼴이 늦게 오면 길이가 달라짐
 VIEWS.bulletin = function (p) {
   if (!S.params._data) {   // 처음 한 번만 기다림 (로그인 때 미리 받아 두고, 다음부터는 지난 자료로 바로 열고 뒤에서 맞춤)
     if (!S.params._loading) {
@@ -5953,7 +6023,7 @@ function blImage() {
     var box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + BL_W + 'px';
     box.innerHTML = blHtml(B); document.body.appendChild(box);
-    return html2canvas(box.firstChild, { scale: 2, backgroundColor: '#eef2f8', logging: false, useCORS: true, onclone: plainDoc }).then(function (cv) {
+    return html2canvas(box.firstChild, { scale: 2, backgroundColor: { cute: '#fff7e8', classic: '#fbfaf6' }[dsg()] || '#eef2f8', logging: false, useCORS: true, onclone: plainDoc }).then(function (cv) {
       document.body.removeChild(box);
       cv.toBlob(function (blob) { loading(false); rpSaveBlob(blob, '고등부_주보_' + (B.sample ? '샘플_' : '') + date + '.png', 'image/png', '주보 이미지를 저장했어요'); }, 'image/png');
     }).catch(function (e) { try { document.body.removeChild(box); } catch (x) {} throw e; });
@@ -6345,7 +6415,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225131505';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225132202';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

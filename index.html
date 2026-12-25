@@ -20,7 +20,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HERE">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- 글꼴 서버가 느려도 화면이 먼저 나오게: 다 받은 뒤에 씀 -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>:root{
   --fs:17px;
   --ci-blue:#1475bc; --ci-sky:#00b9f2; --ci-orange:#f7941d; --ci-lime:#b2d235;   /* 교회 CI (로고 · 워드마크에만) */
@@ -1673,6 +1675,8 @@ p>svg.ic,p>.tic{display:inline-block!important;vertical-align:-.25em;margin-righ
 .stu.yet .tg .st{background:var(--soft);color:var(--sub)}
 .perm.on small{color:var(--ink)}
 [data-d=cute] #app .main-att b{max-width:10.5rem;word-break:keep-all}
+.fsbig .top h1{white-space:normal;line-height:1.15;word-break:keep-all}
+.yr2{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:.25rem .5rem;font-size:.76rem;font-weight:800;min-height:2rem}.yr2 i{font-style:normal;font-size:.6em;margin-left:.2em;color:var(--sub)}
 .mhome{margin:.6rem 0 0}.mhome .wchips{margin:.4rem 0 0}
 .mppl:empty{display:none}.mppl{margin:.4rem 0 .6rem}
 .lgd{margin:0;font-size:.84rem;color:var(--sub)}.lgd summary{cursor:pointer;list-style:none;padding:.2rem 0}.lgd summary::-webkit-details-marker{display:none}.lgd ul{margin:.2rem 0 .4rem;padding-left:1.1rem;line-height:1.6}
@@ -2474,8 +2478,7 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 /* ========================= 화면 전환 ========================= */
 function go(view, params, noPush) {
   if (S.dirty && S.view === 'attend' && view !== 'attend') {
-    if (!confirm('저장하지 않은 출석이 있어요.\n저장하지 않고 나갈까요?')) return false;
-    S.dirty = false;
+    attAsk(function () { go(view, params, noPush); }); return false;
   }
   if (!noPush && S.view !== view) { S.history.push({ view: S.view, params: S.params }); histPut(); }
   S.view = view; S.params = params || {};
@@ -2487,11 +2490,23 @@ function go(view, params, noPush) {
   if (quick) refreshQuiet(view, spec);
   baseQuiet(120e3);
 }
+/** 저장하지 않은 출석이 있는데 다른 곳으로 가려 할 때: 저장하고 나가기 / 그냥 나가기 / 계속 (next = 가려던 일) */
+function attAsk(next) {
+  S._next = next;
+  modal('<h2>저장하지 않은 출석이 있어요</h2><p class="muted" style="margin:.2rem 0 .8rem">' + fmtD(S.att.date) + ' · ' + Object.keys(S.att.touched).map(function (c) { return esc(c) + '반'; }).join(', ') + '</p>' +
+    '<button class="btn ok" onclick="attLeave(1)">저장하고 나가기</button><button class="btn light" style="margin-top:.5rem" onclick="attLeave(0)">저장 안 하고 나가기</button><button class="btn light" style="margin-top:.5rem" onclick="closeModal()">계속 체크하기</button>');
+}
+function attLeave(keep) {
+  var f = S._next, n = 0; S._next = null; closeModal();
+  var end = function () { if (S.dirty && keep && n++ < 40) { setTimeout(end, 250); return; } if (S.dirty && keep) return; S.dirty = false; if (f) f(); };
+  if (keep) { saveAtt(); end(); }   // 다른 선생님 기록을 확인하는 중이면 끝나고 저장된 뒤에 나감 (길어도 8초)
+  else { S.att.loaded = false; S.dirty = false; end(); }
+}
 /** 화면 위 [뒤로]: 휴대폰 뒤로 버튼과 같은 길로 */
 function back() { if (HB.on && S.history.length && histAt() === S.history.length) history.back(); else backNow(); }
 function backNow() {
   var h = S.history.pop(), d = h || { view: 'home', params: {} };
-  if (go(d.view, d.params, true) === false) { if (h) S.history.push(h); return false; }   // 저장하지 않은 출석이 있어서 남기로 함
+  if (go(d.view, d.params, true) === false) { if (h) S.history.push(h); S._next = back; return false; }   // 저장하지 않은 출석이 있어서 남기로 함
 }
 /* ---------- 휴대폰의 뒤로 버튼 · 뒤로 밀기 ----------
    화면을 옮길 때마다 브라우저에도 한 칸씩 쌓아 둠 → 뒤로를 누르면 앱이 닫히지 않고 앞 화면으로.
@@ -2518,8 +2533,11 @@ function histInit() {
   // 홈에서도 첫 번째 뒤로에 바로 닫히지 않게 한 칸 (누른 적이 있어야 브라우저가 칸으로 쳐 줌)
   document.addEventListener('click', function () { if (histAt() < 0 && !HB.skip) history.pushState({ here: S.history.length }, ''); }, true);
 }
+/** 해마다 다른 자료를 보는 화면: 제목 옆에서 바로 연도 바꾸기 */
+var YR_VIEW = { students: 1, sheet: 1, stats: 1, directory: 1, org: 1, notes: 1, officers: 1, newcomers: 1 };
+function yrChip() { return S.boot && !S.boot.student && YR_VIEW[S.view] && (S.boot.years || []).length > 1 ? '<button class="yr2" onclick="yearMenu()" aria-label="연도 바꾸기">' + esc(S.boot.year) + '<i>▼</i></button>' : ''; }
 function topbar(title, extra) {
-  return '<div class="top"><button class="back" onclick="back()" aria-label="뒤로">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (extra || '') + fsSeg() + '</div>';
+  return '<div class="top"><button class="back" onclick="back()" aria-label="뒤로">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + yrChip() + (extra || '') + fsSeg() + '</div>';
 }
 /** 모든 화면 맨 위: 글씨 크기(가로로 넓은 버튼) + PC 넓게 보기 */
 function toolStrip() {
@@ -2621,7 +2639,7 @@ function loadLoginInfo(year) {
 function loginSeg() {
   var m = LOGIN.mode === 'stu';
   return '<div class="lseg" role="tablist"><button role="tab" class="' + (m ? '' : 'on') + '" onclick="LOGIN.mode=\'t\';render()">선생님</button>' +
-    '<button role="tab" class="' + (m ? 'on' : '') + '" onclick="LOGIN.mode=\'stu\';render()">학생<small>테스트</small></button></div>';
+    '<button role="tab" class="' + (m ? 'on' : '') + '" onclick="LOGIN.mode=\'stu\';render()">학생</button></div>';
 }
 function viewLogin() {
   var head = '<div class="login-hero">' + wordmark(true) + '</div>';
@@ -2718,10 +2736,10 @@ function switchYear(y) {
   closeModal();
   if (y === S.boot.year) return;
   if (!needSynced()) return;
-  if (S.dirty && !confirm('저장하지 않은 출석이 있어요. 연도를 바꿀까요?')) return;
-  S.dirty = false;
+  if (S.dirty) { attAsk(function () { switchYear(y); }); return; }
+  var keep = YR_VIEW[S.view] ? S.view : '';   // 보던 화면 그대로 다른 해 자료로
   var old = S.auth.year; S.auth.year = y;
-  call('boot').then(function (b) { afterBoot(b); toast(y + '년 자료를 보고 있어요'); })
+  call('boot').then(function (b) { afterBoot(b); if (keep) go(keep, {}); toast(y + '년 자료를 보고 있어요'); })
     .catch(function () { S.auth.year = old; });
 }
 /** 지난 해 = 올해(기본 연도)보다 앞선 해. 내년 시트가 미리 있어도 올해는 지난 해가 아님 */
@@ -2779,7 +2797,7 @@ VIEWS.admin = function () {
     item('calendar', 't-lilac', '연도 관리', '연도별 시트, 새 연도 시작하기', 'admYears') +
     item('sliders', 't-peach', '앱 설정', '부서명, 인사말, 교사 단톡방 링크', 'admSettings') +
     item('layers', 't-lime', '선택 항목', '새신자 교육 주수, 학생 상태, 면담 종류, 회계 항목', 'admOpts') +
-    item('student', 't-sky', '학생 앱 (테스트)', '학생 로그인 번호 · 교회 위치 · 학생 출석 기록', 'admStuApp') +
+    item('student', 't-sky', '학생 앱', '학생 로그인 번호 · 교회 위치 · 학생 출석 기록', 'admStuApp') +
     item('sheet', 't-lime', '시트 반영 기록', '언제 · 누가 · 몇 건 구글시트에 저장했는지', 'admSync') +
     item('shield', 't-blue', '보안 · 접속 기록', '누가 언제 들어왔는지, 모든 기기 다시 로그인', 'admSecurity') +
     '</div>';
@@ -3787,7 +3805,7 @@ function bnav() {
 }
 function navTab(v) {
   if (v === S.view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  if (v === 'home') { go('home', {}, true); if (S.view === 'home') histHome(); return; }
+  if (v === 'home') { if (go('home', {}, true) === false) { S._next = function () { navTab('home'); }; return; } if (S.view === 'home') histHome(); return; }
   go(v);
 }
 /** 단톡방 링크 고치기 (앱 설정과 같은 칸) */
@@ -4275,7 +4293,7 @@ function attStep(dir) {
 }
 function attGo(nd) {
   if (nd.slice(0, 4) !== viewYear()) { toast(viewYear() + '년 날짜만 볼 수 있어요. 다른 해는 위에서 연도를 바꿔 주세요'); return; }
-  if (S.dirty && !confirm('저장하지 않은 출석이 있어요.\n저장하지 않고 날짜를 바꿀까요?')) return;
+  if (S.dirty) { attAsk(function () { attGo(nd); }); return; }
   closeModal(); S.att.date = nd; S.att.loaded = false; S.dirty = false; render();
 }
 /** 날짜 줄 아래: 가까운 특별 출석일 칩 + [다른 날 출석] */
@@ -4822,7 +4840,7 @@ function sheetRange(per) {
 }
 VIEWS.sheet = function (p) {
   var per = p.per || '4주', cls = p.cls || '전체', y = +viewYear(), oldY = function (d) { return d.slice(0, 4) < String(y); };
-  var head = topbar('출석부 전체표') +
+  var head = topbar('출석부') +
     '<div class="chips">' + ['4주', '12주', '올해', '작년'].map(function (x) {
       return '<button class="chip ' + (x === per ? 'on' : '') + '" onclick="go(\'sheet\',{per:\'' + x + '\',cls:\'' + cls + '\'},true)">' + (x === '4주' ? '최근 4주' : x === '12주' ? '최근 12주' : x === '올해' ? y + '년' : (y - 1) + '년') + '</button>';
     }).join('') + '<span style="width:.6rem"></span>' + ['전체'].concat(classNames()).map(function (c) {
@@ -6058,7 +6076,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225112019';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225112953';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6302,7 +6320,7 @@ function autoLogin() {
 }
 
 
-/* ========================= 학생 앱 (테스트 중) =========================
+/* ========================= 학생 앱 =========================
    첫 화면 [학생] 탭 → 이름 + 내 번호 → 주보 보기 · 교회 출석 체크(교회 근처에서만) · 다른 예배 기록.
    가볍게: 선생님 화면 자료는 받지 않고, 학생 화면 3개만. 로그인 유지 기기는 지난 자료로 바로 열고 뒤에서 맞춤 */
 function stuLoginView() {
@@ -6310,7 +6328,7 @@ function stuLoginView() {
     return '<button class="' + (LOGIN.sid === d.id ? 'on' : '') + '" onclick="stuKeepIn();LOGIN.sid=\'' + esc(d.id) + '\';render()">' + esc(d.반 || '?') + '반</button>';
   }).join('') + '</div>' : '';
   return '<div class="card" style="margin-top:.6rem"><h3 style="margin:0 0 .2rem">학생으로 들어가기</h3>' +
-    '<p class="muted" style="margin:0 0 .4rem;font-size:.86rem">주보 보기 · 출석 체크 · 다른 예배 기록을 할 수 있어요 (테스트 중)</p>' +
+    '<p class="muted" style="margin:0 0 .4rem;font-size:.86rem">주보 보기 · 출석 체크 · 다른 예배 기록을 할 수 있어요</p>' +
     '<label>이름</label><input id="sl_name" value="' + esc(LOGIN.sname || '') + '" autocomplete="name" placeholder="예: 김하나" oninput="LOGIN.sname=this.value;if(LOGIN.sdup){LOGIN.sdup=null;LOGIN.sid=\'\'}">' + dup +
     '<label>내 번호 (숫자 4자리)</label><input id="sl_pw" type="password" inputmode="numeric" maxlength="4" autocomplete="off" value="' + esc(LOGIN.spw || '') + '" onkeydown="if(event.key===\'Enter\')stuLogin()">' +
     '<label class="keep"><input type="checkbox" ' + (LOGIN.skeep !== false ? 'checked' : '') + ' onchange="LOGIN.skeep=this.checked">이 기기에 로그인 유지 (30일)</label>' +
@@ -6851,11 +6869,11 @@ function gDist(a1, o1, a2, o2) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 function fmtM(d) { return d >= 1000 ? (d / 1000).toFixed(1) + 'km' : Math.round(d) + 'm'; }
-/* 구성 관리 → 학생 앱 (테스트): 로그인 번호 · 교회 위치 · 기록 보기 */
+/* 구성 관리 → 학생 앱: 로그인 번호 · 교회 위치 · 기록 보기 */
 VIEWS.admStuApp = function (p) {
   if (!p._data) {
     if (!p._ld) { p._ld = 1; call('getStuApp', {}).then(function (d) { p._data = d; if (S.params === p) render(); }).catch(function () { p._ld = 0; }); }
-    return loadingView('학생 앱 (테스트)');
+    return loadingView('학생 앱');
   }
   var d = p._data, rows = d.rows || [], today = todayStr();
   setTimeout(function () { var v = String(d.loc || '').split(','); gMap({ id: 'sa_map', lat: +v[0], lng: +v[1], r: +d.radius || 300, drag: stuPinMoved }); }, 0);
@@ -6863,7 +6881,7 @@ VIEWS.admStuApp = function (p) {
   var tb = rows.length ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>날짜</th><th>시각</th><th>이름</th><th>반</th><th>종류</th><th>거리</th><th>메모</th></tr></thead><tbody>' + rows.map(function (r) {
     return '<tr><td>' + esc(shortD(r.날짜)) + '</td><td>' + esc(r.시각) + '</td><td class="l"><b>' + esc(r.이름) + '</b></td><td>' + esc(r.반) + '</td><td class="l">' + esc(r.종류 === '다른 예배' ? r.예배 : r.종류) + '</td><td>' + (r.거리 ? esc(r.거리) + 'm' : '') + '</td><td class="note">' + esc(r.메모) + '</td></tr>';
   }).join('') + '</tbody></table></div>' : '<div class="empty">아직 학생 기록이 없어요</div>';
-  return topbar('학생 앱 (테스트)') +
+  return topbar('학생 앱') +
     '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 내 번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 전화번호와 생일은 우리 반 친구와 담임 선생님 것만 보여요. 선생님 자료(출석부 · 면담 · 보호자)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
     (d.from ? '<div class="hint" style="margin-top:.5rem">' + esc(d.from) + '년에 정한 값을 그대로 쓰고 있어요. 여기서 저장하면 ' + esc(S.boot.year) + '년 값으로 따로 정해져요.</div>' : '') +
     '<div class="card"><label>처음 비밀번호 (아직 내 번호를 안 정한 학생 · 숫자 4자리)</label><input id="sa_pw" inputmode="numeric" maxlength="4" value="' + esc(d.pw) + '">' +

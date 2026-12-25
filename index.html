@@ -2004,6 +2004,10 @@ function storeHard(k, v) {
   if (!S._full) { S._full = 1; toast('휴대폰 저장 공간이 꽉 찼어요. 저장이 끝날 때까지 앱을 닫지 말아 주세요', 8000, 1); setTimeout(function () { S._full = 0; }, 60e3); }
   return false;
 }
+/** 목록으로 적어 둔 것 읽기: 모양이 깨졌으면 빈 목록 */
+function storeL(k) { var v = k && store(k); return Array.isArray(v) ? v.filter(function (o) { return o && typeof o === 'object' && o.action && o.opId; }) : []; }
+/** 묶음으로 적어 둔 것 읽기 */
+function storeO(k) { var v = store(k); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
 /* ---------- 빠른 길 (Cloudflare) ----------
@@ -2013,7 +2017,7 @@ function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
 var EDGE_READ = /^(start|boot|prefetch|get(Attendance|AttendanceRange|Stats|Student|Newcomers|Notes|Notices|Ministry|Teachers|Grace|StuApp|Report|Directory|Requests|Tab|StuCheck|FinPrev)|stu(Boot|Bulletin|People|Me|Grace))$/;
 var EDGE_KEEP = /^(get|boot|prefetch|start|ai|geo|loginInfo|weekly|stu(Boot|Bulletin|People|Me|Grace)$)/;   // 자료를 바꾸지 않는 요청
 var EDGE = { hold: 0, soft: 0, t: null }, EDGE_HEAD_MS = 2500, EDGE_SLOW_MS = 6000;
-function edgeRest() { return store('hs_edge_rest') || { t: 0, n: 0 }; }
+function edgeRest() { var r = storeO('hs_edge_rest'); return r && r.t < Date.now() + 36e5 && r.n > 0 ? r : { t: 0, n: 0 }; }   // 기기 시계가 바뀌어도 영영 쉬지 않게
 function edgeReady() { return !!(window.EDGE_API && !IS_GAS && window.AbortController && S.auth && S.auth.token && !S.auth.code); }
 function edgeOn(action) { return edgeReady() && EDGE_READ.test(action) && !EDGE.hold && !store('hs_edge_bump') && !store('hs_edge_off') && Date.now() > edgeRest().t; }
 /** 빠른 길을 잠시 쉼: 1분 → 2분 → 4분 … 최대 30분 뒤 저절로 다시 해 봄 */
@@ -2023,7 +2027,7 @@ function edgePost(path, text, ms) {
   return fetch(window.EDGE_API + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text, signal: c.signal, keepalive: path === '/bump' })
     .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('edge ' + r.status); return r; }, function (e) { clearTimeout(t); throw e; });
 }
-function parseRes(t) { var d = JSON.parse(t); return { res: d, kb: t.length / 1024 }; }
+function parseRes(t) { var d = JSON.parse(t); if (!d || typeof d !== 'object' || (typeof d.ok !== 'boolean' && !d.edgeFail)) throw new Error('답이 이상함'); return { res: d, kb: t.length / 1024 }; }
 /** 원래 길: Apps Script 웹앱에 직접 (text/plain 이라 CORS 사전요청 없음) */
 function sendDirect(text, ms) {
   return new Promise(function (ok, no) {
@@ -2092,13 +2096,13 @@ function send(action, p) {
 /** 저장했다고 빠른 길에 알림. 알릴 때까지 이 기기는 원래 길만 쓰고, 안 되면 계속 다시 알림 (앱을 다시 열어도) */
 function edgeBump(keys) {
   if (!edgeReady()) return;
-  var old = store('hs_edge_bump'), ks = ((old && old.k) || []).concat(keys || []), mark = Date.now() + Math.random();
+  var old = storeO('hs_edge_bump'), ks = (old && Array.isArray(old.k) ? old.k : []).concat(keys || []), mark = Date.now() + Math.random();
   EDGE.hold++; store('hs_edge_bump', { t: mark, k: ks }); clearTimeout(EDGE.t); EDGE.t = null;
   edgePost('/bump', JSON.stringify({ auth: S.auth }), 5000).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) throw new Error('bump');
-    var m = store('hs_edge_min') || {}; if (typeof m !== 'object' || Object.keys(m).length > 60) m = { '*': j.ep };
+    var m = storeO('hs_edge_min') || {}; if (Object.keys(m).length > 60) m = { '*': j.ep };
     ks.forEach(function (k) { m[k] = j.ep; }); store('hs_edge_min', m);
-    var cur = store('hs_edge_bump'); if (cur && cur.t === mark) unstore('hs_edge_bump');
+    var cur = storeO('hs_edge_bump'); if (!cur || cur.t === mark) unstore('hs_edge_bump');
     EDGE.hold--;
     if (ks.indexOf('getAttendanceRange') >= 0 || ks.indexOf('*') >= 0) { clearTimeout(EDGE.pt); EDGE.pt = setTimeout(function () { edgePrep(true); }, 15000); }   // 출석부를 새 기록으로 다시 준비
   }).catch(function () { EDGE.hold--; clearTimeout(EDGE.t); EDGE.t = setTimeout(function () { EDGE.t = null; edgeBump(); }, 20000); });
@@ -2114,7 +2118,7 @@ function edgeKeys(action, p) {
   if (/^(save|delete)Ministry$/.test(action)) return ['getMinistry', 'start', 'prefetch'];
   return ['*'];
 }
-function edgeMin(action, p) { var m = store('hs_edge_min') || {}; return Math.max(m['*'] || 0, m[action] || 0, m[action + ':' + p.date] || 0); }
+function edgeMin(action, p) { var m = storeO('hs_edge_min') || {}; return Math.max(m['*'] || 0, m[action] || 0, m[action + ':' + p.date] || 0); }
 function edgeState() {
   if (!window.EDGE_API) return '아직 연결하지 않음';
   if (store('hs_edge_off')) return '이 기기에서 끔 (원래 길로 받는 중)';
@@ -2125,7 +2129,7 @@ function edgeToggle() { if (store('hs_edge_off')) unstore('hs_edge_off'); else s
 
 var WRITE_RE = /^(save|delete|add|create|promote|assign|bulk|fill|reply|comment|done)/;
 /** onChk: 빠른 길이 조금 지난 답을 줬을 때, 화면에 쓴 뒤 최신인지 한 번 더 확인하는 일 */
-function call(action, payload, quiet, onChk) {
+function call(action, payload, quiet, onChk, again1) {
   // 전체 보기(보기 전용)로 들어온 분: 고치는 요청은 보내지 않음
   if (S.viewOnly && action !== 'savePin' && (WRITE_RE.test(action) || action === 'batch')) { if (quiet !== 'silent') toast('보기 전용이에요. 고치기는 할 수 없어요'); return Promise.reject({ error: 'view' }); }
   if (WRITE_RE.test(action) || action === 'batch') S._wseq = (S._wseq || 0) + 1;
@@ -2143,6 +2147,7 @@ function call(action, payload, quiet, onChk) {
           if (re()) return;
           if (S._pinP) { S._pinP.then(function () { if (!re()) reject(res); }); return; }
         }
+        if (res && res.temp && !again1 && (EDGE_READ.test(action) || action === 'loginInfo')) { setTimeout(function () { call(action, payload, quiet, onChk, 1).then(resolve, reject); }, 1500); return; }   // 구글이 잠깐 안 됨: 읽기는 한 번 더
         if (res && res.auth && S.user) { toast(res.error || '다시 로그인해 주세요'); logout(true, true); reject(res); return; }
         if (quiet !== 'silent') { if (WRITE_RE.test(action)) toast('저장하지 못했어요: ' + ((res && res.error) || '오류가 났어요'), 7000, 1); else toast((res && res.error) || '오류가 났어요'); } reject(res || {}); return;
       }
@@ -2210,13 +2215,13 @@ function edgePrep(sheetOnly) {
    [때, 요청, 전체ms, 서버ms, 크기KB, 같음] · 이 기기에 최근 80번만 */
 var PERF = null;
 function perfLog(a, ms, sms, kb, same, edge) {
-  if (!PERF) PERF = store('hs_perf') || [];
+  if (!PERF) PERF = [].concat(store('hs_perf') || []).filter(function (x) { return x && typeof x === 'object'; });
   PERF.unshift([Date.now(), a, ms, sms == null ? -1 : sms, Math.round(kb * 10) / 10, same ? 1 : 0, edge || '']);
   if (PERF.length > 80) PERF.length = 80;
   clearTimeout(perfLog._t); perfLog._t = setTimeout(function () { store('hs_perf', PERF); }, 2000);
 }
 function perfView() {
-  var L = PERF || store('hs_perf') || [];
+  var L = PERF || [].concat(store('hs_perf') || []).filter(function (x) { return x && typeof x === 'object'; });
   var sec = function (ms) { return (ms / 1000).toFixed(1) + '초'; }, by = {};
   L.forEach(function (r) { var o = by[r[1]] = by[r[1]] || { n: 0, t: 0, s: 0, sn: 0 }; o.n++; o.t += r[2]; if (r[3] >= 0) { o.s += r[3]; o.sn++; } });
   var sum = Object.keys(by).sort(function (a, b) { return by[b].t / by[b].n - by[a].t / by[a].n; }).map(function (k) {
@@ -2284,7 +2289,7 @@ function addDays(s, n) { var d = parseD(s); d.setDate(d.getDate() + n); return y
 function tel(n) { return String(n || '').replace(/[^0-9]/g, ''); }
 /* 부르는 이름: 교역자는 직분으로 (이한빈 목사님), 그 밖의 선생님은 친근하게 '쌤' */
 function personOf(name) {
-  var pools = [(S.boot && S.boot.teachers) || []], li = LOGIN.lists || {}, c = store('hs_li') || {};
+  var pools = [(S.boot && S.boot.teachers) || []], li = LOGIN.lists || {}, c = storeO('hs_li') || {};
   Object.keys(li).forEach(function (y) { pools.push(li[y] || []); });
   Object.keys(c.lists || {}).forEach(function (y) { pools.push(c.lists[y] || []); });
   for (var i = 0; i < pools.length; i++) for (var j = 0; j < pools[i].length; j++) if (pools[i][j].이름 === name) return pools[i][j];
@@ -2405,8 +2410,8 @@ function saveSnap() {
   catch (e) { try { v.cache = {}; v.v = ''; v.cv = {}; localStorage.setItem(SNAP_KEY, JSON.stringify(v)); } catch (e2) { unstore(SNAP_KEY); } }   // 자리가 모자라면 첫 화면 자료만
 }
 function loadSnap(name) {
-  var v = store(SNAP_KEY);
-  if (!v || v.n !== name || !v.boot || Date.now() - (v.t || 0) > SNAP_DAYS * 864e5) return null;
+  var v = storeO(SNAP_KEY);
+  if (!v || v.n !== name || !v.y || !v.boot || !v.boot.me || !Array.isArray(v.boot.students) || !Array.isArray(v.boot.teachers) || !Array.isArray(v.boot.classes) || Date.now() - (v.t || 0) > SNAP_DAYS * 864e5) return null;
   return v;
 }
 var _snapT;
@@ -2416,20 +2421,20 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 /* ========================= 저장 대기열 (한 번에 모아서 보내기) =========================
    누르면 화면은 바로 바뀌고, 저장은 이 기기에 쌓였다가 약 1초 뒤 한 번에 구글시트로 갑니다.
    인터넷이 끊기면 보관했다가 다시 연결되면 보냅니다. (앱을 닫아도 다음에 열 때 보냄) */
-var OUT = { q: [], busy: false, timer: null, err: 0, hard: 0, okUntil: 0, fail: [], undo: 0, gone: {} };
+var OUT = { q: [], busy: false, timer: null, err: 0, hard: 0, okUntil: 0, fail: [], undo: 0, gone: {}, tmp: {} };
 function outKey() { return S.auth ? 'hs_out_' + S.auth.name + '_' + S.auth.year : ''; }
 /** 크롬과 설치한 앱을 함께 켜 두면 같은 자리를 씀 → 다른 창이 적어 둔 것은 지우지 않고 합침 (GONE = 이 창이 끝낸 것) */
 function saveOut() {
   if (!outKey()) return;
   var mine = {}; OUT.q.forEach(function (o) { mine[o.opId] = 1; });
-  var other = (store(outKey()) || []).filter(function (o) { return o && o.opId && !mine[o.opId] && !OUT.gone[o.opId]; });
+  var other = storeL(outKey()).filter(function (o) { return !mine[o.opId] && !OUT.gone[o.opId]; });
   storeHard(outKey(), other.concat(OUT.q));
 }
 /** 앱으로 돌아왔을 때: 닫힌 다른 창이 남긴 저장도 보냄 (서버가 번호로 걸러서 두 번 적히지 않음) */
 function adoptOut() {
   if (!outKey() || !S.user || OUT.busy) return;
   var have = {}; OUT.q.forEach(function (o) { have[o.opId] = 1; });
-  var add = (store(outKey()) || []).filter(function (o) { return o && o.opId && !have[o.opId] && !OUT.gone[o.opId]; });
+  var add = storeL(outKey()).filter(function (o) { return !have[o.opId] && !OUT.gone[o.opId]; });
   if (add.length) { OUT.q = add.concat(OUT.q); syncBadge(); }
 }
 /* 저장하지 못한 것: 이 기기에 남겨 두고(껐다 켜도) 이유와 쓴 내용을 보여 줌 → 다시 저장 / 지우기 */
@@ -2543,7 +2548,24 @@ function chkFill() {
   students().forEach(function (s) { if (s.반 === a.cls && m[s.ID] && a.marks[s.ID] !== '출석') { a.marks[s.ID] = '출석'; (a.mine = a.mine || {})[s.ID] = 1; a.touched[a.cls] = 1; S.dirty = true; } });
   attDraft(); render();
 }
-function loadOut() { OUT.q = (outKey() && store(outKey())) || []; OUT.fail = (failKey() && store(failKey())) || []; OUT.err = 0; OUT.hard = 0; OUT.undo = 0; syncBadge(); if (OUT.q.length) scheduleFlush(500); }
+function loadOut() { OUT.q = storeL(outKey()); OUT.fail = storeL(failKey()); OUT.err = 0; OUT.hard = 0; OUT.undo = 0; syncBadge(); if (OUT.q.length) scheduleFlush(500); setTimeout(flushOld, 3000); }
+/** 다른 해에 쌓아 두고 못 보낸 저장 (연말에 쓰고 새해에 열었을 때): 그 해 시트로 조용히 보냄 */
+function flushOld() {
+  if (!S.user || !S.boot || S.boot.student || !S.auth || !S.auth.token || S.viewOnly || IS_GAS || !window.APP_API) return;
+  var nm = S.auth.name, now = String(S.boot.year), y = [], i, m, au = S.auth;
+  try { for (i = 0; i < localStorage.length; i++) { m = /^hs_out_(.+)_(\d{4})$/.exec(localStorage.key(i)); if (m && m[1] === nm && m[2] !== now) y.push(m[2]); } } catch (e) { return; }
+  y.forEach(function (yy) {
+    var k = 'hs_out_' + nm + '_' + yy, ops = storeL(k).slice(0, 40); if (!ops.length) { unstore(k); return; }
+    sendDirect(JSON.stringify({ auth: { name: nm, token: au.token, year: yy }, action: 'batch', p: { ops: ops } }), 120e3).then(function (x) {
+      var R = x.res; if (!R.ok || !Array.isArray(R.data) || R.data.length !== ops.length) return;   // 다음에 열 때 다시
+      var end = {}, bad = [];
+      ops.forEach(function (o, j) { var a = R.data[j]; if (a && a.temp) return; end[o.opId] = 1; if (a && !a.ok) bad.push({ opId: o.opId, action: o.action, p: o.p, why: a.error, at: yy + '년', label: failLabel(o) }); });
+      var left = storeL(k).filter(function (o) { return !end[o.opId]; }); if (left.length) storeHard(k, left); else unstore(k);
+      if (bad.length) { var fk = 'hs_fail_' + nm + '_' + yy; storeHard(fk, storeL(fk).concat(bad)); }
+      if (S.auth && S.auth.name === nm) { edgeBump(['*']); toast(bad.length ? yy + '년에 쓴 것 가운데 ' + bad.length + '건은 저장하지 못했어요. ' + yy + '년으로 바꾸면 볼 수 있어요' : yy + '년에 못 보낸 저장 ' + ops.length + '건을 ' + yy + '년 시트에 넣었어요', 7000, bad.length ? 1 : 0); }
+    }).catch(function () {});
+  });
+}
 function newId(prefix) { return prefix + 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function enqueue(action, p) {
   if (S.viewOnly) { setTimeout(function () { toast('보기 전용이에요. 고치기는 할 수 없어요', 5000, 1); }, 50); undoSoon(); return; }
@@ -2557,18 +2579,23 @@ function flushOut() {
   OUT.busy = Date.now(); syncBadge();
   var batch = OUT.q.slice(0, 40);
   call('batch', { ops: batch }, 'silent').then(function (res) {
+    if (!Array.isArray(res) || res.length !== batch.length) throw {};   // 답이 모자라면 저장됐다고 보지 않음
     OUT.busy = false; OUT.err = 0; OUT.hard = 0;
-    var done = {}, bad = [];
-    batch.forEach(function (o, i) { done[o.opId] = 1; if (res[i] && !res[i].ok) bad.push([o, res[i].error]); });
+    var done = {}, bad = [], wait = 0;
+    batch.forEach(function (o, i) {
+      if (res[i] && res[i].temp && (OUT.tmp[o.opId] = (OUT.tmp[o.opId] || 0) + 1) < 8) { wait = 1; return; }   // 구글이 잠깐 안 됨 → 이것만 다시
+      done[o.opId] = 1; if (!res[i] || !res[i].ok) bad.push([o, (res[i] && res[i].error) || '']);
+    });
     OUT.q = OUT.q.filter(function (o) { if (done[o.opId]) OUT.gone[o.opId] = 1; return !done[o.opId]; });
     saveOut(); delete CACHE.stats;
     if (bad.length) failAdd(bad);
     OUT.okUntil = bad.length ? 0 : Date.now() + 1800; syncBadge();
-    if (OUT.q.length) scheduleFlush(300); else setTimeout(syncBadge, 1900);
+    if (wait) { OUT.err = 1; OUT.okUntil = 0; syncBadge(); }
+    if (OUT.q.length) scheduleFlush(wait ? 5000 : 300); else setTimeout(syncBadge, 1900);
   }).catch(function (e) {
     OUT.busy = false;
     // 서버가 통째로 거절: 저장이 몰린 것(busy)이면 계속, 다른 오류면 3번까지 다시 보내고 그래도 안 되면 '저장하지 못한 것'으로
-    if (e && e.ok === false && !e.auth && !e.busy && ++OUT.hard >= 3) {
+    if (e && e.ok === false && !e.auth && !e.busy && ++OUT.hard >= (e.temp ? 12 : 3)) {
       OUT.hard = 0; OUT.err = 0; OUT.q = OUT.q.filter(function (o) { if (batch.indexOf(o) >= 0) OUT.gone[o.opId] = 1; return batch.indexOf(o) < 0; }); saveOut();
       failAdd(batch.map(function (o) { return [o, e.error]; })); syncBadge(); if (OUT.q.length) scheduleFlush(300); return;
     }
@@ -2671,7 +2698,24 @@ function toolStrip() {
 function isWide() { var v = store('hs_pc'); return (v === null || v === undefined) ? window.innerWidth >= 900 : !!v; }
 function applyWide() { document.body.classList.toggle('wide', isWide()); }
 function togglePC() { store('hs_pc', !isWide()); applyWide(); renderKeep(); }
+/** 화면을 그리다 문제가 생기면 흰 화면으로 두지 않고 되돌아갈 길을 보여 줌 */
 function render() {
+  try { render0(); }
+  catch (e) {
+    if (window.console) console.error(e); S._rerr = (S._rerr || 0) + 1;
+    var home = S.view === 'home' || S.view === 'stuHome';
+    if (home && S._snapOpen) throw e;   // 보관해 둔 자료가 깨진 것: autoLogin 이 버리고 새로 받음
+    $('app').innerHTML = '<div class="card" style="margin:2rem .2rem;text-align:center"><h2 style="margin:.2rem 0">화면을 열지 못했어요</h2><p class="muted" style="margin:.3rem 0 .8rem">저장한 것은 그대로 있어요. 아래를 눌러 다시 열어 주세요.</p>' +
+      (home || !S.user ? '' : '<button class="btn" onclick="S.history=[];go(S.boot.student?\'stuHome\':\'home\',{},true)">홈으로</button>') + '<button class="btn light" style="margin-top:.5rem" onclick="freshStart()">자료를 새로 받아 다시 열기</button><p class="muted" style="font-size:.75rem;margin:.7rem 0 0">' + esc(S.view + ' · ' + String(e && e.message).slice(0, 90)) + '</p></div>';
+  }
+}
+/** 이 기기에 보관한 화면 자료만 버리고 다시 엶 (로그인 · 아직 못 보낸 저장 · 쓰던 글은 그대로) */
+function freshStart() {
+  ['hs_snap', 'hs_sbl', 'hs_perf', 'hs_about', 'hs_edge_rest', 'hs_edge_min'].forEach(unstore);
+  var v = storeO('hs_slogin'); if (v) { delete v.b; store('hs_slogin', v); }
+  S.dirty = false; sessSet('hs_reload', 'manual'); location.reload();
+}
+function render0() {
   if (S.user && S.boot && S.boot.pinNeed) setTimeout(pinAsk, 0);
   if (S.user && S.boot && S.boot.bakDue && !S._bak) { S._bak = 1; setTimeout(function () { call('weeklyBackup', {}, 'silent').catch(function () {}); }, 20000); }   // 7일에 한 번 시트 복사 (조용히)
   var app = $('app');
@@ -2714,7 +2758,7 @@ function mdSave() {
   storeHard(mdKey(), { g: mdSig(), t: Date.now(), v: v, nf: $('nt_c') ? NF : null });
 }
 function mdDrop() { clearTimeout(MD.t); if (mdKey()) unstore(mdKey()); }
-function mdGet() { var d = mdKey() && store(mdKey()); return d && Date.now() - d.t < 14 * 864e5 ? d : null; }
+function mdGet() { var d = mdKey() && storeO(mdKey()); return d && d.v && typeof d.v === 'object' && Date.now() - d.t < 14 * 864e5 ? d : null; }
 function mdOffer() {
   var d = S.boot && mdGet(); if (!d || mdNo() || d.g !== mdSig() || $('md_of')) return;
   var h = $('modal').querySelector('h2'), n = new Date(d.t), s = d.nf && d.nf.sid && stuById(d.nf.sid); if (!h) return;
@@ -2745,6 +2789,9 @@ function pinAsk() {
   $('toast').style.display = 'none';   // 환영 인사가 글을 가리지 않게
   pinBox(S.boot.pinNeed);
 }
+/** 이름을 잘못 골라 들어왔을 때: 번호를 정하지 않고 첫 화면으로 */
+function pinBackB() { return '<button class="btn light" style="margin-top:.5rem" onclick="pinBack()">‹ 첫 화면으로</button>'; }
+function pinBack() { if (S._pinP) { toast('저장 중이에요. 잠시만 기다려 주세요'); return; } if (S.boot && S.boot.student) stuGone(''); else logout(true); }
 function pinBox(need) {
   var stu = S.boot.student, inp = function (id, l) { return '<label for="' + id + '">' + l + '</label><input id="' + id + '" class="pin4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="숫자 4자리">'; };
   var h = '<h2>' + (need ? '내 번호를 정해 주세요' : '내 번호 바꾸기') + '</h2><p class="muted" style="margin:.2rem 0 .5rem">' +
@@ -2753,7 +2800,7 @@ function pinBox(need) {
     '<p class="muted" style="font-size:.8rem;margin:.5rem 0 0">전화번호 뒷자리 · 생일 · 1234 같은 번호는 쓸 수 없어요. 잊어버리면 ' + (stu ? '담임 선생님' : '담당 선생님') + '께 임시 번호를 받을 수 있어요.</p>' +
     '<p class="pinmsg" id="pn_m" role="alert"></p><button class="btn" id="pn_go" onclick="pinSave(' + need + ')">' + (need ? '정하기' : '바꾸기') + '</button>';
   if (!need) { modal(h); return; }
-  $('modal').innerHTML = '<div class="sheet-bg pinreq"><div class="sheet">' + h + '<div id="pn_later"></div></div></div>';
+  $('modal').innerHTML = '<div class="sheet-bg pinreq"><div class="sheet">' + h + '<div id="pn_later"></div>' + pinBackB() + '</div></div>';
 }
 function pinSave(need) {
   var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; }, a = v('pn_a'), say = function (t) { var m = $('pn_m'); if (m) m.textContent = t; };
@@ -2782,7 +2829,7 @@ function pinSave(need) {
 /** 처음 들어와 번호를 정한 바로 뒤: 앱 디자인 고르기. 누르면 뒤 화면까지 바로 바뀌어 보고 고를 수 있음 */
 function dsgFirst() {
   $('modal').innerHTML = '<div class="sheet-bg pinreq dsgfirst"><div class="sheet"><h2>앱 디자인을 골라 주세요</h2><p class="muted" style="margin:.2rem 0 .6rem">번호를 정했어요 ✓ 누르면 바로 바뀌어요. 나중에 ' +
-    (S.boot && S.boot.student ? '[내 정보]' : '[설정]') + '에서 언제든 바꿀 수 있어요.</p><div id="dg_first">' + dsgPick() + '</div><button class="btn" style="margin-top:.8rem" onclick="dsgDone()">이 디자인으로 시작하기</button></div></div>';
+    (S.boot && S.boot.student ? '[내 정보]' : '[설정]') + '에서 언제든 바꿀 수 있어요.</p><div id="dg_first">' + dsgPick() + '</div><button class="btn" style="margin-top:.8rem" onclick="dsgDone()">이 디자인으로 시작하기</button>' + pinBackB() + '</div></div>';
 }
 function dsgDone() { store('hs_dsg', dsg()); closeModal(); render(); toast('반가워요! 다음부터 방금 정한 번호로 들어와요', 4000); }
 /** 번호를 잊은 분께 임시 번호 (o = {name} 선생님 · {id} 학생) */
@@ -2800,7 +2847,7 @@ var VIEWS = {};   // 화면들 (관리자 화면이 먼저 등록되므로 여�
 var LOGIN = { step: 'name', year: '', years: null, defaultYear: '', lists: {}, name: '', code: '', busy: false };
 function loadLoginInfo(year) {
   // 이 기기에 기억해 둔 이름 목록을 먼저 보여주고, 서버에서 새로 받아 바꿈
-  var cached = store('hs_li');
+  var cached = storeO('hs_li');
   if (cached && !LOGIN.years) { LOGIN.years = cached.years; LOGIN.pinOnly = cached.pinOnly; LOGIN.defaultYear = cached.defaultYear; LOGIN.lists = cached.lists || {}; LOGIN.year = LOGIN.year || cached.defaultYear; }
   LOGIN._loading = true;
   call('loginInfo', { year: year || '' }, 'silent').then(function (d) {
@@ -4563,7 +4610,7 @@ function attOpen(d) { S.att = { date: d, cls: (attDrafts()[d] || {}).cls || home
 /* 누른 출석은 [저장하기] 전에도 이 기기에 적어 둠: 앱이 꺼져도 다시 열면 이어서 (hs_att_이름_연도 = {날짜: {…}}) */
 function attDKey() { return S.auth && S.boot && !S.boot.student ? 'hs_att_' + S.auth.name + '_' + S.boot.year : ''; }
 function attDrafts() {
-  var o = (attDKey() && store(attDKey())) || {};
+  var o = (attDKey() && storeO(attDKey())) || {};
   for (var d in o) if (!o[d] || Date.now() - (o[d].t || 0) > 30 * 864e5) delete o[d];
   return o;
 }
@@ -5977,10 +6024,10 @@ var RQ_TPL = {
 };
 function rqBadge(st) { var c = st === '승인' || st === '완료' ? 'g' : st === '검토 중' ? 'w' : st === '보류' ? 'r' : ''; return '<span class="badge ' + c + '">' + esc(st || '접수') + '</span>'; }
 function rqSeenKey() { return 'hs_rqseen_' + (S.boot && S.boot.year); }
-function rqSeen(r) { var m = store(rqSeenKey()) || {}; m[r.ID] = r.sig; store(rqSeenKey(), m); }
+function rqSeen(r) { var m = storeO(rqSeenKey()) || {}; m[r.ID] = r.sig; store(rqSeenKey(), m); }
 /** 내 접수 중 답변 · 상태 · 의견이 바뀐 것 */
 function rqChanged() {
-  var m = store(rqSeenKey()) || {}, L = ((S.boot.requests || {}).mine || []);
+  var m = storeO(rqSeenKey()) || {}, L = ((S.boot.requests || {}).mine || []);
   return L.filter(function (r) { return m[r.ID] !== undefined ? m[r.ID] !== r.sig : r.상태 !== '접수'; });
 }
 function rqCard() {
@@ -6005,7 +6052,7 @@ VIEWS.requests = function (p) {
   var C = function (lbl, on, js) { return '<button class="chip ' + (on ? 'on' : '') + '" onclick="' + js + ';render()">' + lbl + '</button>'; };
   var chips = C('전체', !k, "S.params.kind=''") + REQ_KINDS().map(function (x) { return C(esc(x === '앱 수정' ? '앱 수정' : x), k === x, "S.params.kind='" + x + "'"); }).join('') +
     C('내가 쓴 것', mine, 'S.params.mine=' + (!mine));
-  var seen = store(rqSeenKey()) || {};
+  var seen = storeO(rqSeenKey()) || {};
   var list = L.map(function (r) {
     var K = RQ_KIND[r.종류] || RQ_KIND['건의'], nw = r.작성자 === S.user && seen[r.ID] !== undefined && seen[r.ID] !== r.sig;
     return '<button class="list-item rq-item" onclick="reqView(\'' + r.ID + '\')"><span class="rq-ic ' + K.cls + '">' + ic(K.icon) + '</span>' +
@@ -6298,7 +6345,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225124521';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225131505';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6463,7 +6510,7 @@ setInterval(function () { if (document.visibilityState === 'visible') checkVersi
 function verText() { var b = BUILD; return /^\d{12}/.test(b) ? b.slice(2, 4) + '.' + b.slice(4, 6) + '.' + b.slice(6, 8) + ' ' + b.slice(8, 10) + ':' + b.slice(10, 12) : '미리보기'; }
 
 /* ========================= 로그인 유지 (열쇠) ========================= */
-function loadLogin() { var v = store('hs_login'); if (!v) { try { v = JSON.parse(sessGet('hs_login') || 'null'); } catch (e) { v = null; } } return v; }
+function loadLogin() { var v = storeO('hs_login'); if (!v) { try { v = JSON.parse(sessGet('hs_login') || 'null'); } catch (e) { v = null; } } return v && typeof v.name === 'string' ? v : null; }
 function clearLogin() { unstore('hs_login'); sessDel('hs_login'); }
 /** 번호 대신 서버가 준 열쇠를 보관 (keep=false 면 이 창을 닫으면 사라짐) */
 function saveLogin(name, keep) {
@@ -6500,17 +6547,21 @@ function autoLogin() {
   S.auth = { name: saved.name };
   if (saved.token) S.auth.token = saved.token; else S.auth.code = saved.code;
   var snap = loadSnap(saved.name);
-  if (snap) {
+  // 새해 첫날: 지난해가 '올해'이던 때의 보관 자료면, 연도를 정하지 않고 물어서 서버가 정한 올해로 (지난해에 머물지 않게)
+  var newYr = !!(snap && snap.boot.editYear === snap.y && snap.y < String(new Date().getFullYear()) && (snap.boot.years || []).indexOf(String(new Date().getFullYear())) >= 0);
+  if (snap) try {
     // 지난번 자료로 바로 첫 화면 → 뒤에서 최신 자료로 맞춤
     S.auth.year = snap.y; S.boot = snap.boot; S.user = snap.n; S.role = snap.role; S.isSuper = !!snap.isSuper; S.fin = !!snap.fin;
     CACHE = snap.cache || {}; ATT = {}; CACHEV = snap.cv || {}; S._ver = snap.v || ''; S._warm = true; S._warmBusy = true; S._snapOpen = true;
     S.view = 'home'; S.params = {}; histHome();
     render(); loadOut();
-  } else {
+  } catch (e) { snap = null; unstore(SNAP_KEY); S.boot = S.user = null; CACHE = {}; CACHEV = {}; S._ver = ''; S._warm = S._warmBusy = S._snapOpen = false; delete S.auth.year; if (window.console) console.warn('보관 자료를 버리고 새로 받음', e); }
+  if (newYr && snap) S.auth.year = '';
+  if (!snap) {
     $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty">' + esc(callName(saved.name)) + ', 여는 중…<br><small class="muted">구글시트에서 자료를 불러오고 있어요. 처음에는 10초쯤 걸릴 수 있어요.</small></div>';
   }
   // 보관 자료가 있으면 boot + prefetch 를 요청 한 번(start)으로. 가진 버전(_v)과 같으면 서버는 '같음'만 보냄
-  var useStart = !!(snap && snap.v && Object.keys(snap.cache || {}).length), sun0 = useStart ? yearSunday() : '';
+  var useStart = !!(snap && !newYr && snap.v && Object.keys(snap.cache || {}).length), sun0 = useStart ? yearSunday() : '';
   var again = function () {   // 빠른 길이 조금 지난 답을 줬으면 뒤에서 한 번 더 확인
     call('start', { dev: devName(), date: sun0, _v: S._ver, _fresh: 1 }, 'silent').then(function (r) {
       if (r.same || !r.data.pre || !S.boot || S.user !== saved.name || r.data.boot.year !== S.boot.year || OUT.q.length || S.dirty) return;
@@ -6530,7 +6581,7 @@ function autoLogin() {
     else if (snap && S.user) softBoot(b); else afterBoot(b);
   }).catch(function (e) {
     S._snapOpen = false;
-    if (snap && S.user && !(e && e.auth)) { S._warm = false; S._warmBusy = false; render(); toast('인터넷이 약해서 지난번 자료를 보여 드려요'); return; }
+    if (snap && S.user && !(e && e.auth)) { S.auth.year = S.boot.year; S._warm = false; S._warmBusy = false; render(); toast('인터넷이 약해서 지난번 자료를 보여 드려요'); return; }
     if (snap && !S.user) return;   // 열쇠가 풀려 이미 로그인 화면으로 감
     S.auth = null;
     if (e && e.auth) {   // 30일이 지났거나 연락처가 바뀜 → 이름은 그대로, 번호만 다시
@@ -6585,7 +6636,7 @@ function stuStore(v) {
   stuClear();
   try { if (v.keep) store('hs_slogin', v); else sessSet('hs_slogin', JSON.stringify(v)); } catch (e) {}
 }
-function stuLoad() { var v = store('hs_slogin'); if (!v) { try { v = JSON.parse(sessGet('hs_slogin') || 'null'); } catch (e) { v = null; } } return v; }
+function stuLoad() { var v = storeO('hs_slogin'); if (!v) { try { v = JSON.parse(sessGet('hs_slogin') || 'null'); } catch (e) { v = null; } } return v; }
 function stuClear() { unstore('hs_slogin'); sessDel('hs_slogin'); unstore('hs_sbl'); }
 /** stuBoot에 같이 온 주보(bl) · 우리 고등부(ppl) · 내 정보(meInfo)를 떼어 둠 (로그인 정보와 따로 보관) */
 function stuTake(b) { var x = { bl: b.bl, ppl: b.ppl, mi: b.meInfo, gr: b.grace }; delete b.bl; delete b.ppl; delete b.meInfo; delete b.grace; return x; }
@@ -6607,14 +6658,15 @@ function stuAuto() {
   var v = stuLoad();
   if (!v || !v.token || !v.name) return false;
   S.auth = { stu: 1, name: v.name, id: v.id, token: v.token }; LOGIN.mode = 'stu';
-  if (v.b) { S.stuBl = store('hs_sbl') || null; stuEnter(v.b); }
-  else $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty load">여는 중…</div>';
+  if (v.b) try { S.stuBl = storeO('hs_sbl'); S._snapOpen = true; stuEnter(v.b); } catch (e) { unstore('hs_sbl'); v.b = null; S.user = S.boot = S.stu = S.stuBl = null; }   // 보관해 둔 자료가 깨졌으면 버리고 새로
+  S._snapOpen = false;
+  if (!v.b) $('app').innerHTML = toolStrip() + '<div class="login-hero">' + wordmark(true) + '</div><div class="empty load">여는 중…</div>';
   S._stAt = Date.now();
   var take = S._stTake = function (b) {
     if (S.auth && S.auth.token) v.token = S.auth.token;   // 그사이 번호를 새로 정함
     var x = stuTake(b); v.b = b; stuStore(v); stuPut(x);
     if (!S.boot || !S.boot.student) { stuEnter(b); return; }
-    S.stu = b; S.boot.pinNeed = b.pinNeed || 0; S.boot.teachers = b.teachers || []; S.boot.today = b.today;
+    stuNew(b);
     if (/^stu(Home|Check|Log|People)$/.test(S.view) && !S.params.busy && !typedIn()) render(); else if (b.pinNeed) pinAsk();
   };
   call('stuBoot', {}, 'silent', function () {
@@ -6625,6 +6677,8 @@ function stuAuto() {
   });
   return true;
 }
+/** 새로 받은 기본 자료 (해가 바뀌면 연도 · 교회력도) */
+function stuNew(b) { S.stu = b; var o = S.boot; o.pinNeed = b.pinNeed || 0; o.teachers = b.teachers || []; o.today = b.today; o.year = b.year; o.title = b.title; o.pck = b.pck || {}; }
 /** 학생 앱: 쉬었다 돌아왔거나 날이 바뀌면 조용히 새 자료로 (어제 화면이 남지 않게) */
 function stuQuiet(gap) {
   if (!S.stu || !S.auth || !S.auth.stu || !S.auth.token || baseBusy() || Date.now() - (S._stAt || 0) < gap) return;
@@ -6632,7 +6686,7 @@ function stuQuiet(gap) {
   call('stuBoot', { _fresh: 1 }, 'silent').then(function (b) {
     if (S.auth !== au || !S.stu || baseBusy()) return;
     if (S._stTake) { S._stTake(b); return; }
-    stuPut(stuTake(b)); S.stu = b; S.boot.teachers = b.teachers || []; S.boot.today = b.today; stuSaveBoot();
+    stuPut(stuTake(b)); stuNew(b); stuSaveBoot();
     if (/^stu(Home|Check|Log|People)$/.test(S.view) && !S.params.busy) render();
   }).catch(function () {});
 }
@@ -6657,7 +6711,7 @@ function stuMineList(rows, title) {
 VIEWS.stuHome = function () {
   var b = S.stu, me = b.me, mine = b.mine || [], today = todayStr(), sun = nextSunday();
   var done = mine.filter(function (r) { return r.날짜 === today && r.종류 !== '다른 예배'; })[0];
-  if (!S.stuBl) S.stuBl = store('hs_sbl') || null;
+  if (!S.stuBl) S.stuBl = storeO('hs_sbl');
   if (!S.stuBl && !S._stuBlHome) { S._stuBlHome = 1; stuBlLoad(); }
   var mon = today.slice(0, 7), main = mine.filter(function (r) { return r.종류 !== '다른 예배'; });
   var cnt = main.filter(function (r) { return r.날짜.slice(0, 7) === mon; }).length;
@@ -6838,7 +6892,7 @@ function stuBlDate(d) {
 }
 function stuBlGo(date) { if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return; var d = parseD(date); if (d.getDay()) date = addDays(date, 7 - d.getDay()); S.params.date = date; render(); }
 VIEWS.stuBulletin = function (p) {
-  if (!S.stuBl) S.stuBl = store('hs_sbl') || null;
+  if (!S.stuBl) S.stuBl = storeO('hs_sbl');
   if (!p._fetched && (!S.stuBl || Date.now() - (S._stuBlAt || 0) > 6e5)) { p._fetched = 1; stuBlLoad(); }   // 10분 안에 받은 주보면 그대로
   if (!S.stuBl) return topbar('주보') + '<div class="empty load">' + (S._stuBlL ? '불러오는 중…' : '주보를 불러오지 못했어요') + '</div>';
   var d = S.stuBl, date = p.date || stuBlDate(d), body;
@@ -6918,7 +6972,7 @@ function stuChkRun() {
   var end = function (f) { return function (x) { if (over) return; over = true; clearTimeout(lim); if (SCK.run === my) SCK.run = 0; f(x); }; };
   var bad = end(function (e) {
     if (S.auth !== au) return;   // 로그아웃함: 적어 둔 것은 그대로 두고, 다시 들어오면 이어서 보냄
-    if (e && e.ok === false && !e.busy) {   // 서버가 안 된다고 한 것(거리 등)은 그대로 알림
+    if (e && e.ok === false && !e.busy && !e.temp) {   // 서버가 안 된다고 한 것(거리 등)은 그대로 알림
       stuChkPut(null); SCK.n = 0; SCK.msg = ''; SCK.err = e.error || '출석 체크를 못 했어요'; stuChkPaint();
       if (S.view !== 'stuCheck') toast('출석 체크를 못 했어요: ' + SCK.err, 7000, 1);
       return;
@@ -7714,7 +7768,7 @@ else {
   // GitHub Pages: config.js 에 APP_API(앱 주소)가 있으면 실제 데이터,
   // 없으면 컴퓨터 미리보기용 예시 데이터(preview-mock.js)
   var loadJs = function (src, ok, bad) { var el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = bad; document.head.appendChild(el); };
-  var noApp = function () { document.body.innerHTML = '<p style="padding:2rem">앱 주소 설정(config.js)이 없습니다.</p>'; };
+  var noApp = function () { $('app').innerHTML = '<div style="padding:4rem 1.5rem;text-align:center"><h2>앱을 다 받지 못했어요</h2><p>인터넷이 잠깐 약했던 것 같아요. 잠시 후 다시 열어 주세요.</p><button class="btn" onclick="location.reload()">다시 열기</button></div>'; };
   var mock = function () { var m = function () { loadJs('preview-mock.js', start, noApp); }; loadJs('Bulletin.gs', m, m); };   // 미리보기: 지난 주일 나눔지 자료도 함께
   loadJs('config.js', function () { if (window.APP_API) start(); else mock(); }, mock);
 }

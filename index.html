@@ -1676,6 +1676,16 @@ p>svg.ic,p>.tic{display:inline-block!important;vertical-align:-.25em;margin-righ
 .perm.on small{color:var(--ink)}
 [data-d=cute] #app .main-att b{max-width:10.5rem;word-break:keep-all}
 .fsbig .top h1{white-space:normal;line-height:1.15;word-break:keep-all}
+#md_q{position:sticky;bottom:-1rem;margin:.6rem -4px 0;padding:.7rem .8rem;border-radius:14px;background:var(--card);border:2px solid var(--no);box-shadow:0 -6px 18px rgba(0,0,0,.12);z-index:3}
+/* color-mix를 모르는 옛 휴대폰(iOS 16.1 이하 · 삼성 인터넷 21 이하): 섞지 않은 색으로 */
+@supports not (color:color-mix(in srgb,red,blue)){
+.top,.savebar,#loading{background:var(--card)!important}
+.sh-week .band,.wkc::before{background:var(--lc)!important}
+.lc-home,.lc-strip,.wk-sub>.lc-home{background:var(--card)!important}
+.lc-strip{border-color:var(--line)!important}
+.lc-home>small,.lc-strip small,#app .lc-home>small{color:var(--sub)!important}
+.lc-home>small i,.lc-strip>i{box-shadow:none!important}
+}
 .yr2{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:.25rem .5rem;font-size:.76rem;font-weight:800;min-height:2rem}.yr2 i{font-style:normal;font-size:.6em;margin-left:.2em;color:var(--sub)}
 .mhome{margin:.6rem 0 0}.mhome .wchips{margin:.4rem 0 0}
 .mppl:empty{display:none}.mppl{margin:.4rem 0 .6rem}
@@ -1930,6 +1940,15 @@ var S = {           // 앱 상태
 };
 
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+/** 꼭 남겨야 하는 것(저장 대기 · 쓰던 글 · 출석): 자리가 없으면 다시 받을 수 있는 화면 자료를 비우고 한 번 더 */
+function storeHard(k, v) {
+  var s = JSON.stringify(v), put = function () { try { localStorage.setItem(k, s); return true; } catch (e) { return false; } };
+  if (put()) return true;
+  ['hs_snap', 'hs_sbl', 'hs_perf', 'hs_about'].forEach(unstore);
+  if (put()) return true;
+  if (!S._full) { S._full = 1; toast('휴대폰 저장 공간이 꽉 찼어요. 저장이 끝날 때까지 앱을 닫지 말아 주세요', 8000, 1); setTimeout(function () { S._full = 0; }, 60e3); }
+  return false;
+}
 function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
 /* ---------- 빠른 길 (Cloudflare) ----------
@@ -2305,12 +2324,25 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 /* ========================= 저장 대기열 (한 번에 모아서 보내기) =========================
    누르면 화면은 바로 바뀌고, 저장은 이 기기에 쌓였다가 약 1초 뒤 한 번에 구글시트로 갑니다.
    인터넷이 끊기면 보관했다가 다시 연결되면 보냅니다. (앱을 닫아도 다음에 열 때 보냄) */
-var OUT = { q: [], busy: false, timer: null, err: 0, hard: 0, okUntil: 0, fail: [], undo: 0 };
+var OUT = { q: [], busy: false, timer: null, err: 0, hard: 0, okUntil: 0, fail: [], undo: 0, gone: {} };
 function outKey() { return S.auth ? 'hs_out_' + S.auth.name + '_' + S.auth.year : ''; }
-function saveOut() { if (outKey()) store(outKey(), OUT.q); }
+/** 크롬과 설치한 앱을 함께 켜 두면 같은 자리를 씀 → 다른 창이 적어 둔 것은 지우지 않고 합침 (GONE = 이 창이 끝낸 것) */
+function saveOut() {
+  if (!outKey()) return;
+  var mine = {}; OUT.q.forEach(function (o) { mine[o.opId] = 1; });
+  var other = (store(outKey()) || []).filter(function (o) { return o && o.opId && !mine[o.opId] && !OUT.gone[o.opId]; });
+  storeHard(outKey(), other.concat(OUT.q));
+}
+/** 앱으로 돌아왔을 때: 닫힌 다른 창이 남긴 저장도 보냄 (서버가 번호로 걸러서 두 번 적히지 않음) */
+function adoptOut() {
+  if (!outKey() || !S.user || OUT.busy) return;
+  var have = {}; OUT.q.forEach(function (o) { have[o.opId] = 1; });
+  var add = (store(outKey()) || []).filter(function (o) { return o && o.opId && !have[o.opId] && !OUT.gone[o.opId]; });
+  if (add.length) { OUT.q = add.concat(OUT.q); syncBadge(); }
+}
 /* 저장하지 못한 것: 이 기기에 남겨 두고(껐다 켜도) 이유와 쓴 내용을 보여 줌 → 다시 저장 / 지우기 */
 function failKey() { return S.auth ? 'hs_fail_' + S.auth.name + '_' + S.auth.year : ''; }
-function saveFail() { if (failKey()) { if (OUT.fail.length) store(failKey(), OUT.fail); else unstore(failKey()); } }
+function saveFail() { if (failKey()) { if (OUT.fail.length) storeHard(failKey(), OUT.fail); else unstore(failKey()); } }
 function failLabel(o) {
   var p = o.p || {}, r = p.row || p, a = o.action, nm = r.이름 || r.사역명 || r.제목 || r.역할 || r.항목 || p.name || '';
   if (a === 'saveAttendance') { var c = {}; (p.records || []).forEach(function (x) { c[x.반] = 1; }); return fmtD(p.date) + ' 출석 · ' + Object.keys(c).map(function (x) { return x + '반'; }).join(', '); }
@@ -2417,7 +2449,7 @@ function chkFill() {
   if (attFutureBlock()) return;
   var a = S.att, m = chkOf(a.date);
   students().forEach(function (s) { if (s.반 === a.cls && m[s.ID] && a.marks[s.ID] !== '출석') { a.marks[s.ID] = '출석'; (a.mine = a.mine || {})[s.ID] = 1; a.touched[a.cls] = 1; S.dirty = true; } });
-  render();
+  attDraft(); render();
 }
 function loadOut() { OUT.q = (outKey() && store(outKey())) || []; OUT.fail = (failKey() && store(failKey())) || []; OUT.err = 0; OUT.hard = 0; OUT.undo = 0; syncBadge(); if (OUT.q.length) scheduleFlush(500); }
 function newId(prefix) { return prefix + 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
@@ -2436,7 +2468,7 @@ function flushOut() {
     OUT.busy = false; OUT.err = 0; OUT.hard = 0;
     var done = {}, bad = [];
     batch.forEach(function (o, i) { done[o.opId] = 1; if (res[i] && !res[i].ok) bad.push([o, res[i].error]); });
-    OUT.q = OUT.q.filter(function (o) { return !done[o.opId]; });
+    OUT.q = OUT.q.filter(function (o) { if (done[o.opId]) OUT.gone[o.opId] = 1; return !done[o.opId]; });
     saveOut(); delete CACHE.stats;
     if (bad.length) failAdd(bad);
     OUT.okUntil = bad.length ? 0 : Date.now() + 1800; syncBadge();
@@ -2445,7 +2477,7 @@ function flushOut() {
     OUT.busy = false;
     // 서버가 통째로 거절: 저장이 몰린 것(busy)이면 계속, 다른 오류면 3번까지 다시 보내고 그래도 안 되면 '저장하지 못한 것'으로
     if (e && e.ok === false && !e.auth && !e.busy && ++OUT.hard >= 3) {
-      OUT.hard = 0; OUT.err = 0; OUT.q = OUT.q.filter(function (o) { return batch.indexOf(o) < 0; }); saveOut();
+      OUT.hard = 0; OUT.err = 0; OUT.q = OUT.q.filter(function (o) { if (batch.indexOf(o) >= 0) OUT.gone[o.opId] = 1; return batch.indexOf(o) < 0; }); saveOut();
       failAdd(batch.map(function (o) { return [o, e.error]; })); syncBadge(); if (OUT.q.length) scheduleFlush(300); return;
     }
     OUT.err++; syncBadge(); scheduleFlush(Math.min(30000, 2500 * OUT.err));
@@ -2473,7 +2505,7 @@ function upsertLocal(list, obj, key) {
 }
 function removeLocal(list, id) { var i = list.findIndex(function (x) { return x.ID === id; }); if (i >= 0) list.splice(i, 1); }
 window.addEventListener('online', function () { OUT.err = 0; scheduleFlush(200); });
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') scheduleFlush(300); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { adoptOut(); scheduleFlush(300); } });
 
 /* ========================= 화면 전환 ========================= */
 function go(view, params, noPush) {
@@ -2500,7 +2532,7 @@ function attLeave(keep) {
   var f = S._next, n = 0; S._next = null; closeModal();
   var end = function () { if (S.dirty && keep && n++ < 40) { setTimeout(end, 250); return; } if (S.dirty && keep) return; S.dirty = false; if (f) f(); };
   if (keep) { saveAtt(); end(); }   // 다른 선생님 기록을 확인하는 중이면 끝나고 저장된 뒤에 나감 (길어도 8초)
-  else { S.att.loaded = false; S.dirty = false; end(); }
+  else { attDraftDel(S.att.date); S.att.loaded = false; S.dirty = false; end(); }
 }
 /** 화면 위 [뒤로]: 휴대폰 뒤로 버튼과 같은 길로 */
 function back() { if (HB.on && S.history.length && histAt() === S.history.length) history.back(); else backNow(); }
@@ -2522,7 +2554,7 @@ function histInit() {
   window.addEventListener('popstate', function () {
     if (HB.skip) { HB.skip = 0; if (S.history.length > Math.max(histAt(), 0)) for (var i = Math.max(histAt(), 0) + 1; i <= S.history.length; i++) history.pushState({ here: i }, ''); return; }
     var at = histAt(), n = S.history.length;
-    if ($('modal').innerHTML) { if (!document.querySelector('#modal .pinreq')) closeModal(); if (at < n || at < 0) histPut(); return; }
+    if ($('modal').innerHTML) { if (!document.querySelector('#modal .pinreq')) { if ($('md_q')) $('md_q').remove(); else modalX(); } if (at < n || at < 0) histPut(); return; }
     if (at > n) { HB.skip = 1; history.go(n - at); return; }   // 앞으로 가기는 쓰지 않음
     if (at === n) return;
     if (n) { while (S.history.length > Math.max(at, 0) + 1) S.history.pop(); if (backNow() === false) histPut(); return; }
@@ -2546,7 +2578,7 @@ function toolStrip() {
 }
 function isWide() { var v = store('hs_pc'); return (v === null || v === undefined) ? window.innerWidth >= 900 : !!v; }
 function applyWide() { document.body.classList.toggle('wide', isWide()); }
-function togglePC() { store('hs_pc', !isWide()); applyWide(); render(); }
+function togglePC() { store('hs_pc', !isWide()); applyWide(); renderKeep(); }
 function render() {
   if (S.user && S.boot && S.boot.pinNeed) setTimeout(pinAsk, 0);
   if (S.user && S.boot && S.boot.bakDue && !S._bak) { S._bak = 1; setTimeout(function () { call('weeklyBackup', {}, 'silent').catch(function () {}); }, 20000); }   // 7일에 한 번 시트 복사 (조용히)
@@ -2563,11 +2595,56 @@ function render() {
 /** 아래에서 올라오는 창: 맨 위 오른쪽 ✕, 저장 버튼이 있는 창에는 맨 아래 [저장하지 않고 닫기]도 */
 function modal(html) {
   var hasSave = /onclick="[^"]*save/i.test(html);
-  $('modal').innerHTML = '<div class="sheet-bg" onclick="if(event.target===this)closeModal()"><div class="sheet">' +
-    '<button class="sheet-x" onclick="closeModal()" aria-label="닫기">✕</button>' + html +
-    (hasSave ? '<button class="btn light" style="margin-top:.5rem" onclick="closeModal()">저장하지 않고 닫기</button>' : '') + '</div></div>';
+  $('modal').innerHTML = '<div class="sheet-bg" onclick="if(event.target===this)modalX()"><div class="sheet">' +
+    '<button class="sheet-x" onclick="modalX()" aria-label="닫기">✕</button>' + html +
+    (hasSave ? '<button class="btn light" style="margin-top:.5rem" onclick="modalX()">저장하지 않고 닫기</button>' : '') + '</div></div>';
+  MD.on = 0; mdOffer();
 }
-function closeModal() { $('modal').innerHTML = ''; }
+function closeModal() { if (MD.on) mdDrop(); MD.on = 0; $('modal').innerHTML = ''; }
+/* 창에서 쓰던 글: 잘못 눌러 닫히지 않게 묻고, 앱이 꺼져도 이 기기에 남겨 두었다가 같은 창을 열면 이어서 쓰게 함
+   (hs_md_이름 = 하나만. 번호 · 열쇠를 넣는 창은 남기지 않음) */
+var MD = { on: 0, t: null };
+function mdKey() { return S.auth && S.user ? 'hs_md_' + S.auth.name : ''; }
+function mdFields() {
+  return [].filter.call($('modal').querySelectorAll('input,textarea,select'), function (e) { return e.id && !e.readOnly && !/^(checkbox|radio|file|search|password|button)$/.test(e.type) && !/찾기|검색/.test(e.placeholder || ''); });
+}
+function mdNo() { return !!$('modal').querySelector('.pin4,.pinreq,input[type=password],[id^=ai_],#bl_paste,#bl_doctext'); }
+/** 같은 창인지: 제목 + 처음 들어 있던 값 (다른 학생 글이 섞이지 않게) */
+function mdSig() {
+  var h = $('modal').querySelector('h2');
+  return S.boot.year + '|' + (h ? h.textContent : '') + '|' + mdFields().filter(function (e) { return e.tagName !== 'SELECT' && e.type !== 'date' && e.type !== 'month'; }).map(function (e) { return e.id + '=' + e.defaultValue; }).join('&');
+}
+function mdTyped() { return MD.on && mdFields().some(function (e) { return e.tagName !== 'SELECT' && e.value.trim() !== e.defaultValue.trim(); }); }
+function mdSave() {
+  clearTimeout(MD.t); if (!mdKey() || !$('modal').innerHTML || mdNo()) return;
+  if (!mdTyped()) { if (MD.on) mdDrop(); return; }
+  var v = {}; mdFields().forEach(function (e) { v[e.id] = e.value; });
+  storeHard(mdKey(), { g: mdSig(), t: Date.now(), v: v, nf: $('nt_c') ? NF : null });
+}
+function mdDrop() { clearTimeout(MD.t); if (mdKey()) unstore(mdKey()); }
+function mdGet() { var d = mdKey() && store(mdKey()); return d && Date.now() - d.t < 14 * 864e5 ? d : null; }
+function mdOffer() {
+  var d = S.boot && mdGet(); if (!d || mdNo() || d.g !== mdSig() || $('md_of')) return;
+  var h = $('modal').querySelector('h2'), n = new Date(d.t), s = d.nf && d.nf.sid && stuById(d.nf.sid); if (!h) return;
+  h.insertAdjacentHTML('afterend', '<div class="hint warm" id="md_of" style="display:block;margin:.4rem 0"><b>쓰다 만 글이 있어요</b> <span class="muted">' + (s ? esc(s.이름) + ' · ' : '') + (n.getMonth() + 1) + '/' + n.getDate() + ' ' + ('0' + n.getHours()).slice(-2) + ':' + ('0' + n.getMinutes()).slice(-2) + '</span><div class="row" style="margin-top:.45rem"><button class="btn light small" onclick="mdDrop();$(\'md_of\').remove()">지우기</button><button class="btn small" onclick="mdBack()">이어서 쓰기</button></div></div>');
+}
+function mdBack() {
+  var d = mdGet(); if (!d) return;
+  if (d.nf && $('nt_c')) { NF = d.nf; mdDrop(); drawNoteForm(); }
+  Object.keys(d.v).forEach(function (id) { var e = $(id); if (e) e.value = d.v[id]; });
+  MD.on = 1; var o = $('md_of'); if (o) o.remove(); mdSave();
+}
+/** 사람이 창을 닫을 때(✕ · 창 밖 · 휴대폰 뒤로): 쓴 글이 있으면 먼저 물음 */
+function modalX() {
+  if (!mdTyped()) { closeModal(); return; }
+  if ($('md_q')) return;
+  $('modal').querySelector('.sheet').insertAdjacentHTML('beforeend', '<div id="md_q" role="alertdialog" aria-label="쓰던 글이 있어요"><b>쓰던 글이 있어요. 지우고 닫을까요?</b><div class="row" style="margin-top:.5rem"><button class="btn light small" onclick="closeModal()">지우고 닫기</button><button class="btn small" onclick="$(\'md_q\').remove()">계속 쓰기</button></div></div>');
+}
+document.addEventListener('input', function (e) {
+  var x = e.target; if (!x.closest || !x.closest('#modal') || !/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) return;
+  if (x.tagName !== 'SELECT') MD.on = 1; clearTimeout(MD.t); MD.t = setTimeout(mdSave, 500);
+}, true);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && MD.on) mdSave(); });
 
 /* ========================= 내 번호 정하기 =========================
    로그인 번호를 전화번호와 따로 둠. 아직 안 정했거나(1) 임시 번호로 들어왔으면(2) 홈이 열릴 때 먼저 정함 */
@@ -2715,8 +2792,9 @@ function softBoot(b) {
 function logout(silent, again) {
   if (S.boot && S.boot.student) { stuLogout(silent); return; }
   if (!silent && OUT.q.length) { flushOut(); toast('저장 중인 내용이 있어요. 잠시 후 다시 눌러 주세요'); return; }
-  if (!silent && !confirm(OUT.fail.length ? '저장하지 못한 것이 ' + OUT.fail.length + '건 있어요. 로그아웃하면 지워져요.\n로그아웃 할까요?' : '로그아웃 할까요?')) return;
-  if (!silent) { OUT.fail = []; saveFail(); }
+  var df = !silent && (Object.keys(attDrafts()).length || mdGet());
+  if (!silent && !confirm(df ? '저장하지 않은 출석이나 쓰다 만 글이 있어요. 로그아웃하면 지워져요.\n로그아웃 할까요?' : OUT.fail.length ? '저장하지 못한 것이 ' + OUT.fail.length + '건 있어요. 로그아웃하면 지워져요.\n로그아웃 할까요?' : '로그아웃 할까요?')) return;
+  if (!silent) { OUT.fail = []; saveFail(); if (attDKey()) unstore(attDKey()); mdDrop(); } else { mdSave(); MD.on = 0; }   // 열쇠가 만료된 것이면 쓰던 것은 남겨 둠
   var nm = S.auth && S.auth.name, yr = S.auth && S.auth.year;
   // 이 기기에 남은 로그인·화면 자료를 지움
   clearLogin(); unstore(SNAP_KEY); S.user = null; S.auth = null; S.boot = null; S.role = ''; S.isSuper = false; S.fin = false; CACHE = {}; ATT = {}; CACHEV = {}; S._ver = ''; S._warm = false; S.att = null; S.params = {};
@@ -3579,7 +3657,7 @@ VIEWS.home = function () {
     '<div class="welcome"><div><b>' + esc(callName(S.user)) + ',</b><span>' + greet() + (isAdmin() ? ' <button class="gedit" onclick="greetForm()" aria-label="인사말 고치기">' + ic('pen') + '</button>' : '') + '</span></div><i class="wb">' + brandName() + '</i></div>' +
     '<div class="hero2"><button class="main-att" onclick="openAttend()"><span class="tx"><small>' + ic('calendar') + (xdT ? shortD(todayStr()) + ' ' + esc(xdT.이름) : shortD(sun) + ' 주일예배') + '</small>' +
     '<b>' + (hc ? esc(hc) + '반 출석 체크' : '출석 체크') + '</b><p>' + (xdT ? '오늘은 ' + esc(xdT.이름) + '! 함께한 친구들을 기록해 주세요.' : attLine(sun, fut)) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
-    myAttCard() + '</div>' + missCard() +
+    myAttCard() + '</div>' + attDraftCard() + missCard() +
     weekCard(n) + memoCard() + rqCard() + birthdayCard() + installBanner() + '</div>' +
     G('학생', M('student', '학생 명단', 'students', 't-blue', '학생 명단 연락처 반 추가') +
       M('grid', '출석부', 'sheet', 't-sky', '학생 출석부 표 전체') +
@@ -4237,7 +4315,7 @@ VIEWS.attend = function () {
 function applyAtt(rows) {
   S.att.marks = {}; S.att.reasons = {}; S.att.touched = {}; S.att.mine = {};
   rows.forEach(function (r) { S.att.marks[r.학생ID] = r.상태; if (r.사유) S.att.reasons[r.학생ID] = r.사유; });
-  S.att.loaded = true; S.dirty = false;
+  S.att.loaded = true; S.dirty = false; attDraftIn();
 }
 function loadAttendance() {
   var date = S.att.date;
@@ -4347,7 +4425,7 @@ function xdDel(id) {
   call('deleteTabRow', { tab: '특별출석', id: id }).then(function () {
     S.boot.attDays = (S.boot.attDays || []).filter(function (r) { return r.ID !== id; }); delete ATT[x.날짜]; saveSnapSoon();
     toast('지웠어요');
-    if (S.att && S.att.date === x.날짜) { S.dirty = false; attGo(attStartDate()); } else xdSheet();
+    attDraftDel(x.날짜); if (S.att && S.att.date === x.날짜) { S.dirty = false; attGo(attStartDate()); } else xdSheet();
   }).catch(function () {});
 }
 /** 이 반 출석을 아직 한 번도 안 넣은 날 (모두 '결석'으로 보이지 않게) */
@@ -4371,17 +4449,50 @@ function attMiss() {
   return out;
 }
 function missCard() {
-  var L = attMiss(); if (!L.length) return '';
+  var dr = attDrafts(), L = attMiss().filter(function (d) { return !dr[d]; }); if (!L.length) return '';   // 이어서 할 것이 있는 날은 위 알림에만
   return '<div class="missbox mhome"><b>' + esc(homeClass()) + '반 출석이 비어 있는 주일이 있어요</b><div class="wchips">' + L.map(function (d) { return '<button onclick="attOpen(\'' + d + '\')">' + shortD(d) + ' 넣기</button>'; }).join('') + '</div></div>';
 }
-function attOpen(d) { S.att = { date: d, cls: homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false }; go('attend'); }
-function touch(id) { var s = stuById(id); if (s) S.att.touched[s.반] = 1; (S.att.mine = S.att.mine || {})[id] = 1; S.dirty = true; }
+function attOpen(d) { S.att = { date: d, cls: (attDrafts()[d] || {}).cls || homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false }; go('attend'); }
+/* 누른 출석은 [저장하기] 전에도 이 기기에 적어 둠: 앱이 꺼져도 다시 열면 이어서 (hs_att_이름_연도 = {날짜: {…}}) */
+function attDKey() { return S.auth && S.boot && !S.boot.student ? 'hs_att_' + S.auth.name + '_' + S.boot.year : ''; }
+function attDrafts() {
+  var o = (attDKey() && store(attDKey())) || {};
+  for (var d in o) if (!o[d] || Date.now() - (o[d].t || 0) > 30 * 864e5) delete o[d];
+  return o;
+}
+function attDraft() {
+  var a = S.att, o = attDrafts(), m = {}, r = {}; if (!a || !attDKey()) return;
+  Object.keys(a.mine || {}).forEach(function (id) { m[id] = a.marks[id] || ''; if (a.reasons[id]) r[id] = a.reasons[id]; });
+  o[a.date] = { t: Date.now(), cls: a.cls, touched: a.touched, m: m, r: r }; storeHard(attDKey(), o);
+}
+function attDraftDel(d) { var k = attDKey(), o = attDrafts(); if (!k) return; delete o[d]; if (Object.keys(o).length) store(k, o); else unstore(k); }
+/** 시트에서 받은 기록 위에 이 기기에서 누른 것만 다시 얹음 */
+function attDraftIn() {
+  var a = S.att, f = attDrafts()[a.date]; if (!f || S.viewOnly) return;
+  Object.keys(f.m || {}).forEach(function (id) {
+    if (!stuById(id)) return;
+    if (f.m[id]) a.marks[id] = f.m[id]; else delete a.marks[id];
+    if ((f.r || {})[id]) a.reasons[id] = f.r[id]; else delete a.reasons[id];
+    a.mine[id] = 1;
+  });
+  a.touched = f.touched || {}; S.dirty = true;
+  if (S._attTold !== a.date + f.t) { S._attTold = a.date + f.t; setTimeout(function () { toast('저장하지 않은 출석을 이어서 보여 드려요. 확인하고 [저장하기]를 눌러 주세요', 6000); }, 100); }
+}
+function attDraftCard() {
+  if (S.viewOnly) return '';
+  var o = attDrafts(), L = Object.keys(o).sort(); if (!L.length) return '';
+  return '<div class="missbox mhome"><b>저장하지 않은 출석이 있어요</b><div class="wchips">' + L.map(function (d) {
+    return '<button onclick="attOpen(\'' + d + '\')">' + esc(shortD(d)) + ' ' + Object.keys(o[d].touched || {}).map(function (c) { return esc(c) + '반'; }).join(', ') + ' 이어서 하기</button><button onclick="attDraftNo(\'' + d + '\')">지우기</button>';
+  }).join('') + '</div></div>';
+}
+function attDraftNo(d) { if (!confirm(shortD(d) + ' 출석에서 누른 것을 지울까요?')) return; attDraftDel(d); S.att = null; render(); }
+function touch(id) { var s = stuById(id); if (s) S.att.touched[s.반] = 1; (S.att.mine = S.att.mine || {})[id] = 1; S.dirty = true; attDraft(); }
 function attFutureBlock() { if (S.att && isFutureDay(S.att.date)) { toast('아직 오지 않은 ' + (attDayOf(S.att.date) ? '날' : '주일') + '이에요. 그날 체크해 주세요'); return true; } return false; }
 function mark(id) { if (attFutureBlock()) return; S.att.marks[id] = S.att.marks[id] === '출석' ? '결석' : '출석'; touch(id); render(); }
 function allPresent() {
   if (attFutureBlock()) return;
   students().forEach(function (s) { if (s.반 === S.att.cls && s.상태 === '재적') { S.att.marks[s.ID] = '출석'; (S.att.mine = S.att.mine || {})[s.ID] = 1; } });
-  S.att.touched[S.att.cls] = 1; S.dirty = true; render();
+  S.att.touched[S.att.cls] = 1; S.dirty = true; attDraft(); render();
 }
 function reasonSheet(id) {
   var s = stuById(id), cur = S.att.reasons[id] || '';
@@ -4432,7 +4543,7 @@ function saveAtt() {
   recs.forEach(function (r) { a.marks[r.학생ID] = r.상태; });
   ATT[a.date] = Object.keys(a.marks).map(function (id) { var st = stuById(id) || {}; return { 날짜: a.date, 학생ID: id, 이름: st.이름, 반: st.반, 상태: a.marks[id], 사유: a.reasons[id] || '' }; });
   delete CACHE.stats;
-  a.touched = {}; a.mine = {}; S.dirty = false; render();
+  a.touched = {}; a.mine = {}; S.dirty = false; attDraftDel(a.date); render();
   var nP = recs.filter(function (r) { return r.상태 === '출석'; }).length;
   toast(nP && nP === recs.length ? '모두 출석! 기쁜 주일이에요. 수고하셨어요' : nP ? '저장했어요. ' + nP + '명의 친구와 함께 예배했어요' : '저장했어요. 못 온 친구들도 기억해 주세요');
 }
@@ -4712,16 +4823,20 @@ function drawNoteForm() {
         return '<button class="chip" onclick="NF.sid=\'' + s.ID + '\';drawNoteForm()">' + esc(s.이름) + '</button>';
       }).join('') + '</div>';
   }
+  var on = MD.on;
   modal('<h2>면담 기록하기</h2><label>누구를 만났나요?</label>' + who +
     '<label>어떻게 만났나요?</label><div class="chips wrap">' + opt('면담종류').map(function (t) {
       return '<button class="chip ' + (t === NF.type ? 'on' : '') + '" onclick="NF.type=\'' + esc(t) + '\';drawNoteForm()">' + esc(t) + '</button>';
     }).join('') + '</div>' +
-    '<div class="row"><div><label>날짜</label><input id="nt_d" type="date" value="' + esc(keep.d) + '"></div><div><label>장소</label><input id="nt_p" value="' + esc(keep.pl) + '" placeholder="예) 카페"></div></div>' +
-    '<label>내용</label><textarea id="nt_c" placeholder="나눈 이야기, 기도제목 등">' + esc(keep.c) + '</textarea>' +
+    '<div class="row"><div><label>날짜</label><input id="nt_d" type="date" value="' + esc(keep.d) + '"></div><div><label>장소</label><input id="nt_p" placeholder="예) 카페"></div></div>' +
+    '<label>내용</label><textarea id="nt_c" placeholder="나눈 이야기, 기도제목 등"></textarea>' +
     '<div class="hint">키보드의 마이크 버튼을 누르면 말로 입력할 수 있어요</div>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveNote()">저장</button>');
+  $('nt_c').value = keep.c; $('nt_p').value = keep.pl;
+  if (on) { MD.on = 1; var mo = $('md_of'); if (mo) mo.remove(); mdSave(); }   // 사람 · 종류를 바꿔도 쓰던 글은 그대로
 }
 function saveNote() {
+  if (!$('nt_c')) return;   // 두 번 눌림
   var s = NF.sid ? stuById(NF.sid) : null, c = $('nt_c').value.trim();
   if (!s) { toast('학생을 골라 주세요'); return; }
   if (!c) { toast('내용을 써 주세요'); return; }
@@ -6076,7 +6191,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225112953';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225115000';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6661,7 +6776,7 @@ function stuWhere() {
    서버가 하루 한 번만 적으므로 여러 번 보내도 한 줄. 다시 보내는 때는 조금씩 다르게 해서 또 몰리지 않게 함 */
 var SCK = { run: 0, n: 0, t: null, msg: '', err: '' }, SCK_KEY = 'hs_schk';
 /** 기기에 적기 (저장이 막힌 기기에서도 앱이 열려 있는 동안은 기억) */
-function stuChkPut(q) { SCK.q = q; if (q) store(SCK_KEY, q); else unstore(SCK_KEY); }
+function stuChkPut(q) { SCK.q = q; if (q) storeHard(SCK_KEY, q); else unstore(SCK_KEY); }
 /** 이 학생이 오늘 눌렀는데 아직 못 보낸 출석 */
 function stuChkQ() {
   var q = SCK.q || store(SCK_KEY); if (!q) return null;
@@ -7424,14 +7539,24 @@ function fsSeg() {
     return '<button class="' + (k === i ? 'on' : '') + '" onclick="fontSet(' + k + ')" aria-label="글씨 ' + n + '" aria-pressed="' + (k === i) + '"><span class="f' + k + '">가</span></button>';
   }).join('') + '</span>';
 }
-function fontSet(k) { if (SIZES[k] === curFs()) return; store(fsKey(), SIZES[k]); applyFont(); render(); toast('글씨 ' + SIZE_NAMES[k]); }
+function fontSet(k) { if (SIZES[k] === curFs()) return; store(fsKey(), SIZES[k]); applyFont(); renderKeep(); toast('글씨 ' + SIZE_NAMES[k]); }
+/** 다시 그리되 화면 칸에 쓰던 글은 그대로 (글씨 크기 · 넓게 보기) */
+function renderKeep() {
+  var q = function () { return $('app').querySelectorAll('input,textarea,select'); }, y = window.scrollY, old = [].map.call(q(), function (e) { return [e.id, e.type, e.value, e.checked]; });
+  render();
+  var L = q(); if (L.length === old.length) [].forEach.call(L, function (e, i) {
+    var o = old[i]; if (o[0] !== e.id || o[1] !== e.type || o[1] === 'file') return;
+    if (/^(checkbox|radio)$/.test(e.type)) e.checked = o[3]; else if (e.value !== o[2]) e.value = o[2];
+  });
+  window.scrollTo(0, y);
+}
 function applyFont() { document.documentElement.style.setProperty('--fs', curFs() + 'px'); document.documentElement.classList.toggle('fsbig', curFs() >= 19); }
 
 /* ========================= 시작 ========================= */
 function start() {
   applyFont(); applyWide(); if (dsg() !== 'orig') dsgLoad().then(function () { if (S.user && !busyNow()) { var y = window.scrollY; render(); window.scrollTo(0, y); } });   // 아이콘이 늦게 오면 한 번 더 그림
   window.addEventListener('scroll', function () { document.body.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
-  window.addEventListener('resize', function () { if (store('hs_pc') === null) { var w = document.body.classList.contains('wide'); applyWide(); if (w !== isWide()) render(); } });
+  window.addEventListener('resize', function () { if (store('hs_pc') === null) { var w = document.body.classList.contains('wide'); applyWide(); if (w !== isWide()) renderKeep(); } });
   var why = sessGet('hs_reload'); sessDel('hs_reload');
   if (why === 'update') setTimeout(function () { toast('새 버전으로 바뀌었어요'); }, 1200);
   // 카카오톡 안에서 열리면 한 번 자동으로 Safari/Chrome 으로 내보냄 (로그인 유지 · 홈 화면 추가가 되도록)

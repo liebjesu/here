@@ -1633,12 +1633,12 @@ button.set-row:active,a.set-row:active{background:var(--bg)}
 /* ===== 디자인 고르기 */
 .dsgp{padding:.2rem .9rem .9rem}.card .dsgp{padding:.2rem 0 0}
 .dg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
-#app .dgb{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.55rem .3rem .6rem;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:center;min-width:0}
-#app .dgb.on{border-color:var(--navy-t);outline:1.5px solid var(--navy-t)}
-#app .dgb i{display:flex;align-items:center;justify-content:center;width:100%;height:3.1rem;margin-bottom:.25rem;border-radius:9px!important;font-style:normal}
-#app .dgb u{text-decoration:none;font-size:1.5rem;font-weight:800;line-height:1}
-#app .dgb.orig i{background:#142b50;color:#fff}#app .dgb.cute i{background:linear-gradient(#8fd6ff 58%,#8fd15a 58%);color:#1d3c57}#app .dgb.classic i{background:#f5f2e9;color:#1d1b17;border:1px solid #1d1b17;border-top-width:4px}
-#app .dgb.cute u{font-family:Jua,sans-serif;font-weight:400}#app .dgb.classic u{font-family:"Noto Serif KR",Batang,serif;font-weight:900}
+:is(#app,#modal) .dgb{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.55rem .3rem .6rem;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:center;min-width:0}
+:is(#app,#modal) .dgb.on{border-color:var(--navy-t);outline:1.5px solid var(--navy-t)}
+:is(#app,#modal) .dgb i{display:flex;align-items:center;justify-content:center;width:100%;height:3.1rem;margin-bottom:.25rem;border-radius:9px!important;font-style:normal}
+:is(#app,#modal) .dgb u{text-decoration:none;font-size:1.5rem;font-weight:800;line-height:1}
+:is(#app,#modal) .dgb.orig i{background:#142b50;color:#fff}:is(#app,#modal) .dgb.cute i{background:linear-gradient(#8fd6ff 58%,#8fd15a 58%);color:#1d3c57}:is(#app,#modal) .dgb.classic i{background:#f5f2e9;color:#1d1b17;border:1px solid #1d1b17;border-top-width:4px}
+:is(#app,#modal) .dgb.cute u{font-family:Jua,sans-serif;font-weight:400}:is(#app,#modal) .dgb.classic u{font-family:"Noto Serif KR",Batang,serif;font-weight:900}
 .dgb b{font-size:.88rem;overflow-wrap:anywhere}.dgb small{font-size:.7rem;color:var(--sub);line-height:1.3}
 .dm{display:flex;gap:.5rem;margin-top:.55rem}.dm button{flex:1;min-height:40px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700}.dm button.on{background:var(--navy);color:var(--on);border-color:var(--navy)}
 /* 주보 · 보고서 종이는 어느 디자인에서도 원래 모습 */
@@ -1737,6 +1737,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html:has(#modal:not(:empty)){overflow:hidden}
 .fsseg button{position:relative}.fsseg button::after{content:"";position:absolute;inset:-8px 0}
 @media (max-width:380px){.fsseg button{width:30px}}
+:is(#app,#modal) .dgb.cute i{background:var(--lamb) center/2.9rem auto no-repeat,linear-gradient(#c5e3f2 60%,#bcd394 60%)}:is(#app,#modal) .dgb.cute i u{display:none}
+.dsgfirst .dsgp{padding:.1rem 0 0}.dsgfirst.sheet-bg{background:rgba(20,16,18,.28);-webkit-backdrop-filter:none;backdrop-filter:none}
 </style>
 </head>
 <body>
@@ -1930,7 +1932,7 @@ var ICONS = {
   phone: '<path d="M6.6 3.6h2.5l1.4 3.9-2 1.3a11.3 11.3 0 0 0 6.7 6.7l1.3-2 3.9 1.4v2.5a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.8a2 2 0 0 1 2-2.2z"/>'
 };
 /* ===== 디자인 고르기 (이 기기에만 저장: hs_dsg · hs_mode) ===== */
-var DSG = [['orig', '오리지날', '깔끔한 지금 모습'], ['cute', '양떼목장', '귀여운 양과 그림 아이콘'], ['classic', 'Newspaper', '신문처럼 또렷하게']];
+var DSG = [['orig', '오리지날', '깔끔한 기본 모습'], ['cute', '양떼목장', '귀여운 양과 그림 아이콘'], ['classic', 'Newspaper', '신문처럼 또렷하게']];
 var DSG_FONT = { cute: ['https://fonts.googleapis.com/css2?family=Jua&display=swap', 'https://cdn.jsdelivr.net/gh/moonspam/NanumSquare@2.0/nanumsquareround.css'],
   classic: ['https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700;900&family=Playfair+Display:ital,wght@0,900;1,700&display=swap'] };
 var TIC_URL = {};
@@ -1949,8 +1951,8 @@ function dsgLoad() {
 }
 function dsgSet(d, m) {
   var e = document.documentElement; if (d) { e.setAttribute('data-d', d); store('hs_dsg', d); } if (m) { e.setAttribute('data-m', m); store('hs_mode', m); }
-  var y = window.scrollY; render(); window.scrollTo(0, y);
-  dsgLoad().then(function () { if (d && d === dsg() && !$('modal').innerHTML) { render(); window.scrollTo(0, y); } });
+  var y = window.scrollY; render(); window.scrollTo(0, y); if ($('dg_first')) $('dg_first').innerHTML = dsgPick();
+  dsgLoad().then(function () { if (d && d === dsg() && (!$('modal').innerHTML || $('dg_first'))) { render(); window.scrollTo(0, y); } });
 }
 /** 설정(선생님) · 내 정보(학생)에 나오는 고르기 */
 function dsgPick() {
@@ -2157,6 +2159,15 @@ function call(action, payload, quiet, onChk) {
   });
 }
 
+/** 답이 오기 전에 다른 화면으로 갔으면, 그 답을 물어본 화면 것으로만 처리 (지금 보는 화면에 남의 자료가 들어가지 않게) */
+function forP(f) {
+  var P = S.params;
+  return function (x) {
+    if (S.params === P) return f(x);
+    var now = S.params, r = render; S.params = P; render = function () {};
+    try { return f(x); } finally { S.params = now; render = r; if (S.user && !$('modal').innerHTML && !typedIn()) render(); }
+  };
+}
 /** 읽기 사본: 직전 답이 있으면 바로 use(자료)로 그리고, 뒤에서 새 답을 받아 달라졌으면 한 번 더 use.
  *  그사이 다른 화면으로 갔거나 창을 열었거나 입력 중이면 바꾸지 않음 */
 function callLive(action, payload, use) {
@@ -2753,7 +2764,8 @@ function pinSave(need) {
       S.auth.token = d.token; S.stu.pinNeed = 0;
       var w = stuLoad(); if (w) { w.token = d.token; if (w.b) w.b.pinNeed = 0; stuStore(w); }
     } else { S._token = d.token; saveLogin(S.user, !!store('hs_login')); saveSnapSoon(); }
-    S._pinP = null; end(); closeModal(); render(); toast('번호를 정했어요. 다음부터 이 번호로 들어와요', 4000);
+    S._pinP = null; end(); closeModal(); render();
+    if (need === 1 || (need && !store('hs_dsg'))) dsgFirst(); else toast('번호를 정했어요. 다음부터 이 번호로 들어와요', 4000);
   }).catch(function (e) {
     S._pinP = null; end(); if (!S.user) return;
     b = $('pn_go'); if (b) { b.disabled = false; b.textContent = need ? '정하기' : '바꾸기'; }
@@ -2762,6 +2774,12 @@ function pinSave(need) {
     if (need && !(e && e.error) && $('pn_later')) $('pn_later').innerHTML = '<button class="btn light" style="margin-top:.5rem" onclick="S._pinSkip=1;closeModal()">나중에 하기</button>';
   });
 }
+/** 처음 들어와 번호를 정한 바로 뒤: 앱 디자인 고르기. 누르면 뒤 화면까지 바로 바뀌어 보고 고를 수 있음 */
+function dsgFirst() {
+  $('modal').innerHTML = '<div class="sheet-bg pinreq dsgfirst"><div class="sheet"><h2>앱 디자인을 골라 주세요</h2><p class="muted" style="margin:.2rem 0 .6rem">번호를 정했어요 ✓ 누르면 바로 바뀌어요. 나중에 ' +
+    (S.boot && S.boot.student ? '[내 정보]' : '[설정]') + '에서 언제든 바꿀 수 있어요.</p><div id="dg_first">' + dsgPick() + '</div><button class="btn" style="margin-top:.8rem" onclick="dsgDone()">이 디자인으로 시작하기</button></div></div>';
+}
+function dsgDone() { store('hs_dsg', dsg()); closeModal(); render(); toast('반가워요! 다음부터 방금 정한 번호로 들어와요', 4000); }
 /** 번호를 잊은 분께 임시 번호 (o = {name} 선생님 · {id} 학생) */
 function pinTemp(o, nm) {
   if (!confirm(nm + '의 임시 번호를 만들까요?\n지금 쓰던 번호와 로그인은 바로 풀려요.')) return;
@@ -3051,7 +3069,7 @@ function fitRp() {
 window.addEventListener('resize', function () { if (S.view === 'report') fitRp(); });
 VIEWS.report = function (p) {
   var date = rpDate(p);
-  if (!S.params._data) { call('getReport', { date: date }).then(function (d) { S.params._data = d; render(); }); return loadingView('주간 보고서'); }
+  if (!S.params._data) { call('getReport', { date: date }).then(forP(function (d) { S.params._data = d; render(); })); return loadingView('주간 보고서'); }
   var d = S.params._data, m = rpMerge(d), can = d.can && !(S.boot && S.boot.guest);
   var edited = Object.keys(d.saved || {}).length > 0;
   setTimeout(fitRp, 0);
@@ -3142,12 +3160,12 @@ function rpSave() {
     });
   });
   if (Object.keys(stu).length) out.stu = stu;
-  call('saveReport', { date: d.date, data: out }).then(function (nd) { closeModal(); S.params._data = nd; CACHE['report:' + nd.date] = nd; render(); toast('보고서를 저장했어요'); });
+  call('saveReport', { date: d.date, data: out }).then(forP(function (nd) { closeModal(); S.params._data = nd; CACHE['report:' + nd.date] = nd; render(); toast('보고서를 저장했어요'); }));
 }
 function rpReset() {
   if (!confirm('고친 칸을 모두 지우고 자동 값으로 되돌릴까요?')) return;
   var d = S.params._data;
-  call('saveReport', { date: d.date, data: {} }).then(function (nd) { S.params._data = nd; CACHE['report:' + nd.date] = nd; render(); toast('자동 값으로 되돌렸어요'); });
+  call('saveReport', { date: d.date, data: {} }).then(forP(function (nd) { S.params._data = nd; CACHE['report:' + nd.date] = nd; render(); toast('자동 값으로 되돌렸어요'); }));
 }
 /* ---------- 이미지로 저장 ---------- */
 var H2C_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
@@ -3388,7 +3406,7 @@ function tyFields(t, can) {
     '<div class="hint" style="margin-top:.35rem"><b>끝</b>: 그 해까지만 들어올 수 있어요 (나가는 선생님 · 새 연도 명단에서 빠짐)<br><b>시작</b>: 그 해부터 볼 수 있어요. 그 해 명단에 없으면 <b>보기만</b> (새로 온 선생님이 지난 자료 확인)<br>비워 두면 명단에 있는 해만 들어와요.</div>';
 }
 VIEWS.admTeachers = function () {
-  if (!S.params._data) { call('getTeachers').then(function (d) { S.params._data = d; render(); }); return topbar('선생님 · 권한') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { call('getTeachers').then(forP(function (d) { S.params._data = d; render(); })); return topbar('선생님 · 권한') + '<div class="empty load">불러오는 중…</div>'; }
   if (S.params.add && !S.params._added) { S.params._added = 1; var an = S.params.add; setTimeout(function () { teacherForm(''); $('t_이름').value = an; if (S.params.clergy) $('t_직분').value = '목사'; }, 0); }
   var rows = S.params._data.map(function (t) {
     return '<button class="list-item" onclick="teacherForm(\'' + esc(t.이름) + '\')"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b> <span class="muted">' + esc(t.직분 || '') + '</span> ' + roleBadge(t.권한) +
@@ -3437,14 +3455,14 @@ function saveTeacher(orig) {
   if ($('t_주소').value.trim() !== TF.주소) o.주소 = $('t_주소').value.trim();
   if (o.시작연도 && o.끝연도 && o.시작연도 > o.끝연도) { toast('시작 연도가 끝 연도보다 늦어요'); return; }
   if (!o.이름) { toast('이름을 써 주세요'); return; }
-  call('saveTeacher', o).then(function () {
+  call('saveTeacher', o).then(forP(function () {
     delete CACHE.org; delete CACHE.directory; closeModal(); S.params._data = null; render(); toast('저장했어요');
     reloadBoot().then(function () { if (orig === S.user && o.이름 !== orig) { toast('이름이 바뀌어 다시 로그인해 주세요'); logout(true); } });
-  });
+  }));
 }
 function delTeacher(name) {
   if (!confirm(callName(name) + '을 ' + S.boot.year + '년 명단에서 삭제할까요?')) return;
-  call('deleteTeacher', { name: name }).then(function () { delete CACHE.org; delete CACHE.directory; closeModal(); S.params._data = null; render(); reloadBoot(); toast('삭제했어요'); });
+  call('deleteTeacher', { name: name }).then(forP(function () { delete CACHE.org; delete CACHE.directory; closeModal(); S.params._data = null; render(); reloadBoot(); toast('삭제했어요'); }));
 }
 
 /* ---- 반 편성 · 담임 배정 ---- */
@@ -3564,7 +3582,7 @@ function saveBulk() {
 var KIND = { saveAttendance: '출석', saveNote: '면담', saveNewcomer: '새신자', saveStudent: '학생', saveNotice: '공지', deleteNotice: '공지 삭제', saveMinistry: '사역', deleteMinistry: '사역 삭제',
   saveTeacherAtt: '교사 출석', saveTabRow: '기록', deleteTabRow: '기록 삭제', assignTeacher: '담임 배정', bulkStudents: '반 배정' };
 VIEWS.admSync = function () {
-  if (!S.params._data) { call('getSyncLog', {}, true).then(function (d) { S.params._data = d; render(); }); return topbar('시트 반영 기록') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { call('getSyncLog', {}, true).then(forP(function (d) { S.params._data = d; render(); })); return topbar('시트 반영 기록') + '<div class="empty load">불러오는 중…</div>'; }
   var rows = S.params._data.map(function (l) {
     var k = Object.keys(l.kinds || {}).map(function (x) { return (KIND[x] || x) + ' ' + l.kinds[x]; }).join(' · ');
     return '<div class="list-item"><span class="grow"><b>' + esc(l.t) + '</b> <span class="muted">' + esc(l.name) + '</span><br><span class="muted">' + esc(k) + '</span></span><span class="badge g">' + l.n + '건</span></div>';
@@ -3648,7 +3666,7 @@ VIEWS.admOpts = function () {
 
 /* ---- 연도 관리 ---- */
 VIEWS.admYears = function () {
-  if (!S.params._data) { call('getYears').then(function (d) { S.params._data = d; render(); }); return topbar('연도 관리') + '<div class="empty load">불러오는 중…</div>'; }
+  if (!S.params._data) { call('getYears').then(forP(function (d) { S.params._data = d; render(); })); return topbar('연도 관리') + '<div class="empty load">불러오는 중…</div>'; }
   var ys = S.params._data, next = String(+ys[ys.length - 1].연도 + 1);
   var rows = ys.map(function (y) {
     return '<div class="list-item"><span class="grow"><b>' + y.연도 + '년</b> ' + (y.연도 === S.boot.year ? '<span class="badge g">보는 중</span>' : '') + '</span>' +
@@ -3673,7 +3691,7 @@ function ydInit(d) {
 }
 VIEWS.admYearDiff = function () {
   var d = S.params._data, T = '두 해 정보 맞추기';
-  if (!d) { call('getYearDiff').then(function (r) { S.params._data = ydInit(r); render(); }).catch(function () {}); return loadingView(T); }
+  if (!d) { call('getYearDiff').then(forP(function (r) { S.params._data = ydInit(r); render(); })).catch(function () {}); return loadingView(T); }
   if (d.none) return topbar(T) + '<div class="empty">비교할 해가 없어요</div>';
   if (!d.items.length && !d.miss.length) return topbar(T) + '<div class="empty">' + d.a + '년과 ' + d.b + '년 정보가 모두 같아요</div>';
   var by = {}, ord = [];
@@ -4229,7 +4247,7 @@ function prayerForm(id) {
 }
 function fillSundays() {
   if (!confirm(S.boot.year + '년의 빈 주일을 모두 목록에 넣을까요?')) return;
-  call('fillSundays').then(function (d) { S.params._data = d; render(); toast('주일을 채웠어요'); });
+  call('fillSundays').then(forP(function (d) { S.params._data = d; render(); toast('주일을 채웠어요'); }));
 }
 
 /* ---------- 찬양팀 ---------- */
@@ -4779,13 +4797,13 @@ VIEWS.newcomers = function (p) {
 };
 function ncLinkAll() {
   if (!confirm('학생 명단에 이미 있는 새신자를 등반 완료로 바꾸고, 새신자 정보를 그 학생 면담 기록에 남길까요?')) return;
-  call('fillNewcomerLinks', {}).then(function (r) {
+  call('fillNewcomerLinks', {}).then(forP(function (r) {
     S.params._data = null; delete CACHE.newcomers; delete CACHE.notes; NOTE_REQ = false; render();
     modal('<h2>등반 완료 정리</h2><p><b>' + r.done.length + '명</b>을 정리했어요.</p>' +
       (r.done.length ? '<div class="chips wrap">' + r.done.map(function (x) { return '<span class="chip">' + esc(x.이름) + ' · ' + esc(x.반) + '반</span>'; }).join('') + '</div>' : '') +
       (r.left.length ? '<h3 style="margin-top:1rem">그대로 둔 새신자 ' + r.left.length + '명</h3><p class="muted">' + r.left.map(function (x) { return esc(x.이름) + ' (' + esc(x.이유) + ')'; }).join(', ') + '</p>' : '') +
       '<button class="btn" style="margin-top:.8rem" onclick="closeModal()">확인</button>');
-  });
+  }));
 }
 function ncById(id) { return S.params._data.filter(function (n) { return n.ID === id; })[0]; }
 function toggleWeek(id, w) {
@@ -4823,7 +4841,7 @@ function promote(id) {
 }
 function promoteGo(id) {
   var cls = $('pm_cls').value; if (!cls) { toast('반을 골라 주세요'); return; }
-  call('promoteNewcomer', { id: id, 반: cls }).then(function (s) { closeModal(); S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); }).catch(function () {});
+  call('promoteNewcomer', { id: id, 반: cls }).then(forP(function (s) { closeModal(); S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); })).catch(function () {});
 }
 
 /* ---------- 면담 기록 ---------- */
@@ -4835,7 +4853,7 @@ function noteCard(n) {
 var NOTE_REQ = false;
 function notesBy() {
   if (!CACHE.notes) {
-    if (!NOTE_REQ) { NOTE_REQ = true; call('getNotes', { limit: 120 }, 'silent').then(function (d) { CACHE.notes = d; render(); }).catch(function () { NOTE_REQ = false; }); }
+    if (!NOTE_REQ) { NOTE_REQ = true; call('getNotes', { limit: 120 }, 'silent').then(function (d) { CACHE.notes = d; if (!typedIn()) render(); }).catch(function () { NOTE_REQ = false; }); }
     return {};
   }
   var m = {};
@@ -5555,12 +5573,12 @@ function blSave() {
   if (pv && ps && ps.value.trim() !== String(pv.설교요약 || '')) prow.설교요약 = ps.value.trim();
   if (pv && pm && pm.value.trim() !== String(pv.설교묵상 || '')) prow.설교묵상 = pm.value.trim();
   if (pv && Object.keys(prow).length) { prow.날짜 = pv.날짜; jobs.push(call('saveTabRow', { tab: '주보', row: prow })); }
-  Promise.all(jobs).then(function (res) {
+  Promise.all(jobs).then(forP(function (res) {
     var L = d['주보'] = d['주보'] || [];
     res.forEach(function (x) { var f = L.filter(function (r) { return r.날짜 === x.날짜; })[0]; if (f) { for (var k in x) f[k] = x[k]; } else L.push(x); });
     if (S.params._draft) delete S.params._draft[date];
     S.params.t = '보기'; render(); window.scrollTo(0, 0); toast('주보를 저장했어요');
-  });
+  }));
 }
 function blAiIn() {
   var v = function (k) { var el = $('bl_' + k); return el ? el.value.trim() : ''; };
@@ -6275,7 +6293,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225122634';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225124105';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6457,7 +6475,7 @@ function shotMode() {
   var q = new URLSearchParams(location.search), v = q.get('shot');
   if (!window.MOCK || !v) return false;
   if (v === 'login') { render(); return true; }
-  if (/^stu/.test(v)) {
+  if (/^stu[A-Z]/.test(v)) {
     LOGIN.mode = 'stu'; S.auth = { stu: 1, name: '윤예준', code: '0000' };
     call('stuBoot', {}, 'silent').then(function (b) { stuPut(stuTake(b)); stuEnter(b); if (v !== 'stuHome') go(v, {}); });
     return true;
@@ -7434,7 +7452,7 @@ function bakCard(p) {
 }
 function bakNow() { var P = S.params; call('weeklyBackup', { now: 1 }).then(function (d) { P._sec.bak = d; if (S.params === P) render(); toast('시트 ' + d.files + '개를 백업했어요'); }).catch(function () {}); }
 VIEWS.admSecurity = function (p) {
-  if (!S.params._data) { call('getAccessLog', {}, true).then(function (d) { S.params._data = d; render(); }); return loadingView('보안 · 접속 기록'); }
+  if (!S.params._data) { call('getAccessLog', {}, true).then(forP(function (d) { S.params._data = d; render(); })); return loadingView('보안 · 접속 기록'); }
   var f = p.f || '전체', L = S.params._data;
   var fails = L.filter(function (x) { return x[2] === '번호 틀림'; });
   var chips = ['전체', '로그인', '번호 틀림'].map(function (x) { return '<button class="chip ' + (x === f ? 'on' : '') + '" onclick="S.params.f=\'' + x + '\';render()">' + x + '</button>'; }).join('');
@@ -7456,10 +7474,10 @@ VIEWS.admSecurity = function (p) {
 };
 function resetSessions() {
   if (!confirm('모든 선생님 기기에서 로그인을 풀까요?\n다들 다음에 열 때 내 번호를 다시 누르게 됩니다.')) return;
-  call('resetSessions').then(function (d) {
+  call('resetSessions').then(forP(function (d) {
     if (d && d.token) { S._token = d.token; saveLogin(S.user, !!store('hs_login')); }
     S.params._data = null; render(); toast('모든 기기의 로그인을 풀었어요');
-  });
+  }));
 }
 
 /* ========================= 교사 출석 (주일예배 기본 + 기도회 · 행사) =========================

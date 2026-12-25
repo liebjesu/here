@@ -1739,6 +1739,11 @@ html:has(#modal:not(:empty)){overflow:hidden}
 @media (max-width:380px){.fsseg button{width:30px}}
 :is(#app,#modal) .dgb.cute i{background:var(--lamb) center/2.9rem auto no-repeat,linear-gradient(#c5e3f2 60%,#bcd394 60%)}:is(#app,#modal) .dgb.cute i u{display:none}
 .dsgfirst .dsgp{padding:.1rem 0 0}.dsgfirst.sheet-bg{background:rgba(20,16,18,.28);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* 색이 섞이던 카드: 앱 소개 · 기도 순서 */
+[data-d=cute] .ab-hero{background:var(--pri-soft);color:var(--ink);border:2px solid var(--line);box-shadow:0 3px 0 var(--edge)}
+[data-d=classic] .ab-hero{background:none;color:var(--ink);border-top:3px solid var(--ink);border-bottom:1px solid var(--ink)}
+:is([data-d=cute],[data-d=classic]) .ab-hero .ab-wm em{color:var(--navy-t)}:is([data-d=cute],[data-d=classic]) .ab-hero small{opacity:1;color:var(--sub)}
+[data-d=cute] #app .hero{background:var(--pri-soft);border:2px solid var(--line);box-shadow:0 3px 0 var(--edge)}
 </style>
 </head>
 <body>
@@ -6293,7 +6298,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261225124105';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261225124521';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

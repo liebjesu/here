@@ -2400,7 +2400,10 @@ function tPos(t) {
 /** '1-1반 담임' · '새신자반 담당' (맡은 반이 없으면 '') */
 function tSeat(t) { return t && t.담당반 ? cN(t.담당반) + ' ' + tPos(t) : ''; }
 /** 한 줄 소개: 맡은 반 · 역할 (둘 다 없으면 '') */
-function tSub(t) { return [tSeat(t), roleOnly(t && t.역할)].filter(Boolean).join(' · '); }
+function tSub(t) {
+  var L = roleOnly(t && t.역할).split(', ').filter(function (x) { return x && x !== (t && t.담당반); });   // '새신자반 담당 · 새신자반' 처럼 두 번 나오지 않게
+  return [tSeat(t), L.join(', ')].filter(Boolean).join(' · ');
+}
 /** 선생님 분류: 교역자 · 반 선생님 · 섬김 선생님(반 없이 부장 · 총무 · 방송 · 새신자반 등) · 아직 정하지 않음 */
 var T_KINDS = ['교역자', '반 선생님', '섬김 선생님', '맡은 일을 정하지 않은 선생님'];
 function tKind(t) {
@@ -6407,7 +6410,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261226170134';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261226170525';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

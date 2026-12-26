@@ -1,7 +1,7 @@
 {
   "name": "HERE. 목민교회 고등부",
   "short_name": "HERE",
-  "description": "목민교회 고등부 선생님 출석·기록 앱",
+  "description": "목민교회 고등부 모두를 위한 앱 · 주보 · 출석 · 은혜나눔 · 소식",
   "lang": "ko",
   "id": "./",
   "start_url": "./?src=home",

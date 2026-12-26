@@ -1799,6 +1799,11 @@ p>svg.ic,p>.tic{display:inline-block!important;vertical-align:-.25em;margin-righ
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet{overscroll-behavior:contain;touch-action:manipulation}.sheet-bg{overscroll-behavior:contain;touch-action:none}
 html:has(#modal:not(:empty)){overflow:hidden}
+/* 손가락으로 누르기 좋은 크기 */
+#app .gr-bar button{min-height:2.15rem;min-width:2.6rem;justify-content:center}#app a.lnk{display:inline-flex;align-items:center;min-height:2rem}
+@media(max-width:345px){[data-d=cute]:not(.fsbig) #app .mt b{font-size:.7rem}}
+/* 창이 열려 있을 때 알림은 위쪽에 (창 아래 단추를 가리지 않게) */
+body:has(#modal:not(:empty)) #toast{top:calc(4.2rem + env(safe-area-inset-top));bottom:auto!important;pointer-events:none;z-index:60}
 .fsseg button{position:relative}.fsseg button::after{content:"";position:absolute;inset:-8px 0}
 @media (max-width:380px){.fsseg button{width:30px}}
 :is(#app,#modal) .dgb.cute i{background:var(--lamb) center/2.9rem auto no-repeat,linear-gradient(#c5e3f2 60%,#bcd394 60%)}:is(#app,#modal) .dgb.cute i u{display:none}
@@ -1834,10 +1839,12 @@ function verLine(st) { return '<div class="ver"' + (st ? ' style="' + st + '"' :
 /* ========================= 앱 소개 (HERE. 이야기) =========================
    글 형식: '# 제목' 은 칸 나눔, '> 문장' 은 강조, '- 제목: 설명 (성경 구절)' 은 항목, 그 밖의 줄은 문단.
    관리자가 고친 글은 기준 구글시트 '설정' 탭의 '앱소개' 에 저장 (비우면 기본 글). */
-var ABOUT_DEF = "# 이름의 뜻\n> HERE. 지금 여기 함께하시는 주님 앞에, \"저 여기 있어요\" 하고 대답하는 우리.\n- 여기요!: 출석을 부를 때 \"여기요!\" 하고 대답하는 그 한마디에서 이름을 지었어요.\n- 임마누엘: 지금 여기, 우리와 함께하시는 예수님. (마 1:23)\n- 하나님 나라: 먼 훗날이 아니라 지금 여기 임하는 하나님 나라. (눅 17:21)\n- 내가 여기 있나이다: 부르심에 응답했던 아브라함, 사무엘, 이사야처럼 출석 한 번이 주님께 드리는 작은 응답이 되기를. (창 22:1 · 삼상 3:10 · 사 6:8)\n- 네가 어디 있느냐: 하나님이 먼저 찾으셨듯, 오지 않은 친구를 먼저 찾아가는 마음. 언젠가 그 친구가 \"저 여기 있어요\" 하고 대답하기를. (창 3:9)\n- 두세 사람이 모인 곳에: 우리가 함께 모인 바로 여기에 주님이 계십니다. (마 18:20)\n- 네 자리는 여기 있어: 고등부는 언제든 돌아올 수 있는 자리. 새 친구는 반갑게 맞고, 쉬고 있는 친구의 자리는 비워 두고 기다려요.\n\n# 왜 만들었나요\n> 사역이 '일'이 아니라 '감사'가 되도록.\n- AI로 줄인 일: 출석 · 명단 · 공지 · 기록처럼 반복되는 일을 AI를 활용해 가볍게 했어요.\n- 대신할 수 없는 것에 집중: AI가 대신할 수 없는 영성과 관계, 한 영혼을 만나는 일에 마음을 쏟기 위해.\n- 양육에 집중: 교역자가 행정보다 말씀과 양육에 집중할 수 있도록 돕기 위해.\n- 이견 없는 행정: 하나의 자료를 함께 보며, 불필요한 행정과 그로 인한 오해 · 이견을 줄이기 위해.\n- 감사가 되는 사역: 맡은 일이 짐이 아니라, 함께 섬기는 기쁨과 감사가 되기 위해.";
+var ABOUT_WHO = "# 누구를 위한 앱인가요\n> 학생도 선생님도, 목민교회 고등부 모두를 위한 앱이에요.\n- 학생: 이번 주 주보와 말씀 · 찬양을 보고, 교회에 온 날 출석을 체크하고, 받은 은혜를 친구들과 나눠요.\n- 선생님: 출석 · 새신자 · 면담 · 공지를 함께 보며 한 사람 한 사람을 챙겨요.\n- 함께: 예배와 절기, 말씀과 찬양을 같은 자리에서 보며 한 공동체로 이어져요.";
+var ABOUT_DEF = ABOUT_WHO + "\n\n# 이름의 뜻\n> HERE. 지금 여기 함께하시는 주님 앞에, \"저 여기 있어요\" 하고 대답하는 우리.\n- 여기요!: 출석을 부를 때 \"여기요!\" 하고 대답하는 그 한마디에서 이름을 지었어요.\n- 임마누엘: 지금 여기, 우리와 함께하시는 예수님. (마 1:23)\n- 하나님 나라: 먼 훗날이 아니라 지금 여기 임하는 하나님 나라. (눅 17:21)\n- 내가 여기 있나이다: 부르심에 응답했던 아브라함, 사무엘, 이사야처럼 출석 한 번이 주님께 드리는 작은 응답이 되기를. (창 22:1 · 삼상 3:10 · 사 6:8)\n- 네가 어디 있느냐: 하나님이 먼저 찾으셨듯, 오지 않은 친구를 먼저 찾아가는 마음. 언젠가 그 친구가 \"저 여기 있어요\" 하고 대답하기를. (창 3:9)\n- 두세 사람이 모인 곳에: 우리가 함께 모인 바로 여기에 주님이 계십니다. (마 18:20)\n- 네 자리는 여기 있어: 고등부는 언제든 돌아올 수 있는 자리. 새 친구는 반갑게 맞고, 쉬고 있는 친구의 자리는 비워 두고 기다려요.\n\n# 왜 만들었나요\n> 사역이 '일'이 아니라 '감사'가 되도록.\n- AI로 줄인 일: 출석 · 명단 · 공지 · 기록처럼 반복되는 일을 AI를 활용해 가볍게 했어요.\n- 대신할 수 없는 것에 집중: AI가 대신할 수 없는 영성과 관계, 한 영혼을 만나는 일에 마음을 쏟기 위해.\n- 양육에 집중: 교역자가 행정보다 말씀과 양육에 집중할 수 있도록 돕기 위해.\n- 이견 없는 행정: 하나의 자료를 함께 보며, 불필요한 행정과 그로 인한 오해 · 이견을 줄이기 위해.\n- 감사가 되는 사역: 맡은 일이 짐이 아니라, 함께 섬기는 기쁨과 감사가 되기 위해.";
 function aboutText() {
   var t = S.boot && S.boot.about !== undefined ? S.boot.about : store('hs_about');
-  return String(t || '').trim() || ABOUT_DEF;
+  t = String(t || '').trim(); if (!t) return ABOUT_DEF;
+  return /모두를 위한|누구를 위한/.test(t) ? t : ABOUT_WHO + '\n\n' + t;   // 전에 고쳐 둔 글에도 '모두를 위한 앱' 소개를 먼저
 }
 function aboutHtml(text) {
   var secs = [], cur = { h: '', body: '' };
@@ -1858,11 +1865,11 @@ function aboutHtml(text) {
   return secs.map(function (s) { return '<section class="ab-sec">' + (s.h ? '<h2>' + esc(s.h) + '</h2>' : '') + s.body.replace(/<\/ul><ul class="ab-ul">/g, '') + '</section>'; }).join('');
 }
 function aboutPage(inModal) {
-  return '<div class="ab-hero"><div class="ab-wm">' + brandName() + '</div><p>지금, 여기.</p><small>' + esc(APP_SUB) + ' 선생님 앱</small></div>' +
+  return '<div class="ab-hero"><div class="ab-wm">' + brandName() + '</div><p>지금, 여기.</p><small>' + esc(APP_SUB) + ' 모두의 앱</small></div>' +
     (!inModal && isAdmin() ? '<button class="btn light small ab-edit" onclick="aboutForm()">' + ic('pen') + '소개 글 고치기</button>' : '') +
     aboutHtml(aboutText()) + verLine('margin-top:1.4rem') + sigFooter();
 }
-function openAbout() { if (S.user && S.boot) go('about'); else modal(aboutPage(true)); }
+function openAbout() { if (S.user && S.boot && !S.stu) go('about'); else modal(aboutPage(true)); }
 function aboutForm() {
   modal('<h2>앱 소개 글 고치기</h2>' +
     '<div class="hint" style="margin-top:.3rem"><b># 제목</b> 은 칸 나누기, <b>&gt; 문장</b> 은 강조 문장, <b>- 제목: 설명 (성경 구절)</b> 은 항목이에요. 그냥 쓴 줄은 문단이 됩니다.</div>' +
@@ -1886,7 +1893,7 @@ function myClassSet() {
 function canEditStu(cls) { return isAdmin() || !!myClassSet()[cls || '']; }
 function memoForm(sid) {
   var s = (S.params._data && S.params._data.student) || stuById(sid) || {};
-  modal('<h2>정보 메모 남기기</h2><p class="muted" style="margin:.2rem 0 .5rem"><b>' + esc(s.이름 || '') + '</b> (' + esc(s.반 || '') + '반) 학생의 바뀐 정보를 적어 주세요. 담임 선생님이나 관리자 선생님이 확인하고 반영해요.</p>' +
+  modal('<h2>정보 메모 남기기</h2><p class="muted" style="margin:.2rem 0 .5rem"><b>' + esc(s.이름 || '') + '</b> (' + cN(s.반 || '') + ') 학생의 바뀐 정보를 적어 주세요. 담임 선생님이나 담당 선생님이 확인하고 반영해요.</p>' +
     '<textarea id="im_t" placeholder="예) 연락처가 010-1234-5678 로 바뀌었대요 / 학교를 OO고로 옮겼어요" style="min-height:8rem"></textarea>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveMemo(\'' + sid + '\')">메모 남기기</button>');
 }
@@ -1920,7 +1927,7 @@ function memoList(memos, can) {
 function memoCard() {
   var L = S.boot.infoMemos || []; if (!L.length || isPastYear()) return '';
   return '<div class="card memo-home"><b>' + ic('pen') + ' 확인할 학생 정보 메모 ' + L.length + '개</b>' +
-    L.slice(0, 3).map(function (m) { return '<button class="mmrow" onclick="go(\'student\',{id:\'' + m.학생ID + '\'})"><span><b>' + esc(m.학생) + '</b> <span class="muted">' + esc(m.반) + '반 · ' + esc(m.작성자) + '</span></span><em>' + esc(m.내용) + '</em></button>'; }).join('') +
+    L.slice(0, 3).map(function (m) { return '<button class="mmrow" onclick="go(\'student\',{id:\'' + m.학생ID + '\'})"><span><b>' + esc(m.학생) + '</b> <span class="muted">' + cN(m.반) + ' · ' + esc(m.작성자) + '</span></span><em>' + esc(m.내용) + '</em></button>'; }).join('') +
     (L.length > 3 ? '<p class="muted" style="margin:.3rem 0 0">그 밖에 ' + (L.length - 3) + '개 더 있어요</p>' : '') + '</div>';
 }
 
@@ -2385,15 +2392,36 @@ function homeClass() {
 }
 function myClass() { return homeClass() || classNames()[0]; }
 /** 반에서 맡은 자리 (역할에 '부담임'이 있으면 부담임) */
-function tPos(t) { return /부담임/.test(String(t && t.역할 || '')) ? '부담임' : '담임'; }
+var T_SEATS = ['담임', '부담임', '보조교사'];   // 반에서 맡는 자리 (역할 칸에 적어 둠 · 아무것도 없으면 담임). 서버 T_SEATS_ 와 같게
+function tPos(t) {
+  if (t && t.담당반 && !CLS_RE.test(t.담당반)) return '담당';   // 새신자반 등 학년 반이 아닌 곳
+  var r = String(t && t.역할 || ''); return /부담임/.test(r) ? '부담임' : /보조교사/.test(r) ? '보조교사' : '담임';
+}
+/** '1-1반 담임' · '새신자반 담당' (맡은 반이 없으면 '') */
+function tSeat(t) { return t && t.담당반 ? cN(t.담당반) + ' ' + tPos(t) : ''; }
+/** 한 줄 소개: 맡은 반 · 역할 (둘 다 없으면 '') */
+function tSub(t) { return [tSeat(t), roleOnly(t && t.역할)].filter(Boolean).join(' · '); }
+/** 선생님 분류: 교역자 · 반 선생님 · 섬김 선생님(반 없이 부장 · 총무 · 방송 · 새신자반 등) · 아직 정하지 않음 */
+var T_KINDS = ['교역자', '반 선생님', '섬김 선생님', '맡은 일을 정하지 않은 선생님'];
+function tKind(t) {
+  if (/교역자|목사|전도사|강도사/.test((t.직분 || '') + ' ' + (t.역할 || ''))) return T_KINDS[0];
+  if (CLS_RE.test(t.담당반 || '')) return T_KINDS[1];
+  return t.담당반 || roleOnly(t.역할) || (t.역할들 || []).length ? T_KINDS[2] : T_KINDS[3];
+}
 function withPos(role, pos) {
-  var L = String(role || '').split(/[,，、\/\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '담임' && x !== '부담임'; });
+  var L = String(role || '').split(/[,，、\/\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && T_SEATS.indexOf(x) < 0 && !/^\d-(\d+|통합)\s*(\(.*\))?$/.test(x); });
   if (pos) L.unshift(pos);
   return L.join(', ');
 }
 function roleOnly(role) { return withPos(role, ''); }
 /** 반 정보 · 이름 (통합반이면 '3학년 통합반 · 남') */
 function cInfo(cls) { return ((S.boot && S.boot.classes) || []).filter(function (c) { return c.반 === cls; })[0] || { 반: cls }; }
+/** 반 이름 글씨: 1-1 → 1-1반 · 새신자반 → 새신자반(반을 또 붙이지 않음) · 3-통합 → 3학년 통합반 */
+function cN(cls) {
+  var c = String(cls || '').trim(); if (!c) return '';
+  var m = c.match(/^(\d)-통합$/); if (m) return m[1] + '학년 통합반';
+  return esc(c) + (/(반|학년|부|팀)$/.test(c) ? '' : '반');
+}
 function cLabel(cls, short) {
   var c = cInfo(cls);
   if (c.통합 || /통합$/.test(cls)) return esc(c.통합 || String(cls).charAt(0) + '학년') + ' 통합' + (short ? '' : '반') + (c.성별 && c.성별 !== '혼성' ? '(' + esc(c.성별) + ')' : '');
@@ -2506,10 +2534,10 @@ function failKey() { return S.auth ? 'hs_fail_' + S.auth.name + '_' + S.auth.yea
 function saveFail() { if (failKey()) { if (OUT.fail.length) storeHard(failKey(), OUT.fail); else unstore(failKey()); } }
 function failLabel(o) {
   var p = o.p || {}, r = p.row || p, a = o.action, nm = r.이름 || r.사역명 || r.제목 || r.역할 || r.항목 || p.name || '';
-  if (a === 'saveAttendance') { var c = {}; (p.records || []).forEach(function (x) { c[x.반] = 1; }); return fmtD(p.date) + ' 출석 · ' + Object.keys(c).map(function (x) { return x + '반'; }).join(', '); }
+  if (a === 'saveAttendance') { var c = {}; (p.records || []).forEach(function (x) { c[x.반] = 1; }); return fmtD(p.date) + ' 출석 · ' + Object.keys(c).map(function (x) { return cN(x); }).join(', '); }
   if (a === 'bulkStudents') return '학생 반 · 상태 ' + (p.items || []).length + '명';
   if (!nm) { var id = p.id || r.ID, L = [students(), CACHE.newcomers, CACHE.ministry, CACHE.notices]; L.forEach(function (l) { (Array.isArray(l) ? l : []).forEach(function (x) { if (id && x.ID === id && !nm) nm = x.이름 || x.사역명 || x.제목 || ''; }); }); }
-  var k = p.tab || { saveStudent: '학생 정보', saveNewcomer: '새신자', saveNote: '면담 기록', saveNotice: '공지', deleteNotice: '공지', saveMinistry: '일정', deleteMinistry: '일정', assignTeacher: '담임 배정', saveTeacherAtt: '교사 출석' }[a] || '기록';
+  var k = p.tab || { saveStudent: '학생 정보', saveNewcomer: '새신자', saveNote: '면담 기록', saveNotice: '공지', deleteNotice: '공지', saveMinistry: '일정', deleteMinistry: '일정', assignTeacher: '선생님 배정', saveTeacherAtt: '교사 출석' }[a] || '기록';
   return k + (r.날짜 || p.date ? ' · ' + fmtD(r.날짜 || p.date) : r.월 ? ' · ' + r.월 : '') + (nm ? ' · ' + nm : '') + (/^delete/.test(a) ? ' 삭제' : '');
 }
 /** 쓴 내용 (다시 옮겨 적을 수 있게) */
@@ -2517,7 +2545,7 @@ function failBody(o) {
   var p = o.p || {}, r = p.row || p, out = [];
   if (o.action === 'saveAttendance') {
     [['출석', '출석'], ['결석', '결석']].forEach(function (k) { var L = (p.records || []).filter(function (x) { return x.상태 === k[0]; }); if (L.length) out.push([k[1] + ' ' + L.length + '명', L.map(function (x) { return x.이름 + (x.사유 ? '(' + x.사유 + ')' : ''); }).join(', ')]); });
-  } else if (o.action === 'bulkStudents') (p.items || []).forEach(function (x) { var s = stuById(x.ID) || {}; out.push([s.이름 || x.ID, [x.반 ? x.반 + '반' : '', x.상태].filter(Boolean).join(' · ')]); });
+  } else if (o.action === 'bulkStudents') (p.items || []).forEach(function (x) { var s = stuById(x.ID) || {}; out.push([s.이름 || x.ID, [x.반 ? cN(x.반) : '', x.상태].filter(Boolean).join(' · ')]); });
   else if (!/^delete/.test(o.action)) Object.keys(r).forEach(function (k) { if (!/ID$|^(tab|row|기록시각|기록일시|name|date|meet|meetId|on)$/.test(k) && r[k] !== '' && typeof r[k] !== 'object') out.push([k, r[k]]); });
   return out.length ? '<dl>' + out.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' : '';
 }
@@ -2708,7 +2736,7 @@ function go(view, params, noPush) {
 /** 저장하지 않은 출석이 있는데 다른 곳으로 가려 할 때: 저장하고 나가기 / 그냥 나가기 / 계속 (next = 가려던 일) */
 function attAsk(next) {
   S._next = next;
-  modal('<h2>저장하지 않은 출석이 있어요</h2><p class="muted" style="margin:.2rem 0 .8rem">' + fmtD(S.att.date) + ' · ' + Object.keys(S.att.touched).map(function (c) { return esc(c) + '반'; }).join(', ') + '</p>' +
+  modal('<h2>저장하지 않은 출석이 있어요</h2><p class="muted" style="margin:.2rem 0 .8rem">' + fmtD(S.att.date) + ' · ' + Object.keys(S.att.touched).map(function (c) { return cN(c); }).join(', ') + '</p>' +
     '<button class="btn ok" onclick="attLeave(1)">저장하고 나가기</button><button class="btn light" style="margin-top:.5rem" onclick="attLeave(0)">저장 안 하고 나가기</button><button class="btn light" style="margin-top:.5rem" onclick="closeModal()">계속 체크하기</button>');
 }
 function attLeave(keep) {
@@ -2908,7 +2936,7 @@ function pinTemp(o, nm) {
 var VIEWS = {};   // 화면들 (관리자 화면이 먼저 등록되므로 여기서 선언)
 
 /* ========================= 로그인: 연도 → 이름 → 내 번호 ========================= */
-var LOGIN = { step: 'name', year: '', years: null, defaultYear: '', lists: {}, name: '', code: '', busy: false };
+var LOGIN = { mode: /[?&]stu\b/.test(location.search) || store('hs_lmode') === 'stu' ? 'stu' : 't', step: 'name', year: '', years: null, defaultYear: '', lists: {}, name: '', code: '', busy: false };
 function loadLoginInfo(year) {
   // 이 기기에 기억해 둔 이름 목록을 먼저 보여주고, 서버에서 새로 받아 바꿈
   var cached = storeO('hs_li');
@@ -2923,10 +2951,12 @@ function loadLoginInfo(year) {
     if (!S.user) render();
   }).catch(function () { LOGIN._loading = false; if (!S.user) render(); });
 }
+/** 선생님 · 학생 탭: 고른 쪽을 기억해서 다음에도 그대로 (학생에게 보내는 주소는 ?stu) */
+function lgMode(m) { LOGIN.mode = m; store('hs_lmode', m); render(); }
 function loginSeg() {
   var m = LOGIN.mode === 'stu';
-  return '<div class="lseg" role="tablist"><button role="tab" class="' + (m ? '' : 'on') + '" onclick="LOGIN.mode=\'t\';render()">선생님</button>' +
-    '<button role="tab" class="' + (m ? 'on' : '') + '" onclick="LOGIN.mode=\'stu\';render()">학생</button></div>';
+  return '<div class="lseg" role="tablist"><button role="tab" class="' + (m ? '' : 'on') + '" onclick="lgMode(\'t\')">선생님</button>' +
+    '<button role="tab" class="' + (m ? 'on' : '') + '" onclick="lgMode(\'stu\')">학생</button></div>';
 }
 function viewLogin() {
   var head = '<div class="login-hero">' + wordmark(true) + '</div>';
@@ -2956,10 +2986,10 @@ function viewLogin() {
     return '<button class="' + (y === LOGIN.year ? 'on' : '') + '" onclick="pickYear(\'' + y + '\')"><b>' + y + '</b><small>' + tag + '</small></button>';
   }).join('') + '</div>';
   var rows = !list ? '<div class="empty load">불러오는 중…</div>' : list.map(function (t) {
-    var sub = t.담당반 ? t.담당반 + '반 ' + tPos(t) : (t.역할 || '');
+    var sub = tSub(t);
     return '<button class="list-item" ' + (t.ok ? 'onclick="pickTeacher(\'' + esc(t.이름) + '\')"' : 'onclick="toast(\'연락처가 등록되어 있지 않아요. 담당 선생님께 문의해 주세요\')" style="opacity:.55"') + '>' +
       '<span class="av">' + esc((t.이름 || '?').charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b> <span class="muted">' + esc(t.직분 || '') + '</span>' +
-      '<br><span class="muted">' + esc(t.ok ? sub : '연락처 없음') + '</span></span></button>';
+      '<br><span class="muted">' + (t.ok ? esc(sub) || '고등부 선생님' : '연락처 없음') + '</span></span></button>';
   }).join('');
   return head + loginSeg() + appIntro() + (LOGIN.years.length > 1 ? years : '') +
     '<h3 style="margin:1rem 0 .2rem">어느 선생님이세요?</h3><p class="muted" style="margin:0">반가워요! 내 이름을 눌러 주세요</p>' + rows + verLine('margin-top:1.2rem') + sigFooter();
@@ -3078,7 +3108,7 @@ VIEWS.admin = function () {
     '<div class="hint" style="margin-top:.7rem">' + esc(S.boot.year) + '년 구성을 고치는 곳입니다. 학생 명단과 조직표는 홈 메뉴에서 고쳐요.</div>' +
     '<h3 class="mg-h">선생님</h3><div class="tiles">' +
     item('people', 't-blue', '선생님 정보 · 권한', '이름 · 직분 · 연락처(로그인 번호) · 생일 · 앱 권한', 'admTeachers') +
-    item('layers', 't-lime', '반 편성 · 담임 배정', '반 추가/삭제, 반마다 담임 선생님', 'admClasses') +
+    item('layers', 't-lime', '반 편성 · 선생님 배정', '반 추가/삭제, 반마다 담임 · 부담임 · 보조교사', 'admClasses') +
     '</div><h3 class="mg-h">학생</h3><div class="tiles">' +
     item('check', 't-rose', '학생 반 배정', '학생마다 반 · 상태(재적/장결/졸업) 한꺼번에', 'admStudents') +
     '</div><h3 class="mg-h">앱 운영</h3><div class="tiles">' +
@@ -3491,7 +3521,7 @@ function rpShare() {
 /** 선생님이 맡은 역할 한 줄 (서버가 담당반 · 역할 · 조직표 · 찬양팀 · 찬양 인도 · 임역원에서 모음) */
 function roleLine(t) {
   if ((t.역할들 || []).length) return t.역할들.join(' · ');
-  return [roleOnly(t.역할), t.담당반 ? t.담당반 + '반 ' + tPos(t) : ''].filter(Boolean).join(' · ');
+  return tSub(t);
 }
 /** 역할 점검: 어긋난 곳을 모아 보여 주고, 누르면 바로 맞춤 */
 function roleCheckCard(list) {
@@ -3501,7 +3531,7 @@ function roleCheckCard(list) {
   if (!items.length) return '<div class="hint" style="margin-top:.7rem">역할 점검: 어긋난 곳이 없어요' + (multi ? ' · 역할을 겸하는 선생님 ' + multi + '명' : '') + '</div>';
   return '<div class="card" style="margin-top:.7rem"><h3 style="margin:0 0 .4rem">역할 점검 <span class="badge r">' + items.length + '</span></h3>' + items.map(function (x) {
     var btn = x.w.fix === 'fin' && isSuper() ? '<button class="btn small" onclick="roleFix(\'fin\',\'' + esc(x.t.이름) + '\')">회계 권한 켜기</button>'
-      : x.w.fix === 'cls' ? '<button class="btn small light" onclick="roleFix(\'cls\',\'' + esc(x.t.이름) + '\',\'' + esc(x.w.v) + '\')">담당반을 ' + esc(x.w.v) + '반으로</button>' : '';
+      : x.w.fix === 'cls' ? '<button class="btn small light" onclick="roleFix(\'cls\',\'' + esc(x.t.이름) + '\',\'' + esc(x.w.v) + '\')">담당반을 ' + cN(x.w.v) + '으로</button>' : '';
     return '<div class="list-item" style="align-items:center"><span class="grow"><b>' + esc(x.t.이름) + '</b><br><span class="muted">' + esc(x.w.m) + '</span></span>' + btn + '</div>';
   }).join('') + (items.some(function (x) { return x.w.fix === 'fin'; }) && !isSuper() ? '<p class="muted" style="margin:.3rem 0 0">권한은 권한 지정을 맡은 선생님이 켤 수 있어요.</p>' : '') + '</div>';
 }
@@ -3524,13 +3554,20 @@ function tyFields(t, can) {
 VIEWS.admTeachers = function () {
   if (!S.params._data) { call('getTeachers').then(forP(function (d) { S.params._data = d; render(); })); return topbar('선생님 · 권한') + '<div class="empty load">불러오는 중…</div>'; }
   if (S.params.add && !S.params._added) { S.params._added = 1; var an = S.params.add; setTimeout(function () { teacherForm(''); $('t_이름').value = an; if (S.params.clergy) $('t_직분').value = '목사'; }, 0); }
-  var rows = S.params._data.map(function (t) {
+  var rowOf = function (t) {
     return '<button class="list-item" onclick="teacherForm(\'' + esc(t.이름) + '\')"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b> <span class="muted">' + esc(t.직분 || '') + '</span> ' + roleBadge(t.권한) +
       ((t.점검 || []).length ? ' <span class="badge r">점검 ' + t.점검.length + '</span>' : '') +
-      '<br><span class="muted">' + esc(roleLine(t) || '반 없음') + ' · ' + (t.연락처 ? esc(t.연락처) : '<span class="r">연락처 없음 (로그인 불가)</span>') + (t.시작연도 || t.끝연도 ? ' · <span class="badge w">' + esc(tyLabel(t)) + '</span>' : '') + (t.번호 === 'Y' ? '' : ' · <span class="badge">' + (t.번호 === 'T' ? '임시 번호' : '번호 안 정함') + '</span>') + '</span></span></button>';
+      '<br><span class="muted">' + esc(roleLine(t) || '맡은 일 없음') + ' · ' + (t.연락처 ? esc(t.연락처) : '<span class="r">연락처 없음 (로그인 불가)</span>') + (t.시작연도 || t.끝연도 ? ' · <span class="badge w">' + esc(tyLabel(t)) + '</span>' : '') + (t.번호 === 'Y' ? '' : ' · <span class="badge">' + (t.번호 === 'T' ? '임시 번호' : '번호 안 정함') + '</span>') + '</span></span></button>';
+  };
+  var rows = T_KINDS.map(function (k) {
+    var L = S.params._data.filter(function (t) { return tKind(t) === k; }); if (!L.length) return '';
+    var cnt = k === T_KINDS[1] ? T_SEATS.map(function (p) { var n = L.filter(function (t) { return tPos(t) === p; }).length; return n ? p + ' ' + n : ''; }).filter(Boolean).join(' · ') : '';
+    if (k === T_KINDS[1]) L.sort(function (a, b) { return a.담당반 < b.담당반 ? -1 : a.담당반 > b.담당반 ? 1 : T_SEATS.indexOf(tPos(a)) - T_SEATS.indexOf(tPos(b)); });
+    return '<h3 class="org-h">' + k + ' <span class="muted" style="font-size:.8rem">' + L.length + '명' + (cnt ? ' · ' + cnt : '') + '</span></h3>' +
+      (k === T_KINDS[3] ? '<p class="muted" style="margin:0 0 .3rem;font-size:.8rem">반을 맡지 않아도 괜찮아요. 이름을 눌러 역할(방송 · 찬양 · 서기 …)을 적어 주세요.</p>' : '') + '<div class="cols">' + L.map(rowOf).join('') + '</div>';
   }).join('');
   return topbar('선생님 · 권한') + roleCheckCard(S.params._data) + '<button class="btn" style="margin-top:.7rem" onclick="teacherForm(\'\')">+ 선생님 추가</button>' +
-    '<p class="muted">로그인 번호는 선생님마다 직접 정해요. <b>번호 안 정함</b>은 아직 전화번호 뒷자리로 들어오는 분이에요.</p><div class="cols">' + rows + '</div>';
+    '<p class="muted">로그인 번호는 선생님마다 직접 정해요. <b>번호 안 정함</b>은 아직 전화번호 뒷자리로 들어오는 분이에요.</p>' + rows;
 };
 var TF = {};   // 지금 열린 선생님 정보 (고치기 전 값)
 function teacherForm(name, list) {
@@ -3538,18 +3575,19 @@ function teacherForm(name, list) {
   if (!t) { toast('선생님을 찾을 수 없어요. 새로 고침 뒤 다시 눌러 주세요'); return; }
   TF = { 생일: String(t['생일(월-일)'] || t.생일 || ''), 양음력: t.양음력 === '음력' ? '음력' : '양력', 주소: String(t.주소 || '') };
   var pf = permsOf(t.권한), can = isSuper();
-  var clsOpts = ['<option value="">(반 없음)</option>'].concat(S.boot.classes.map(function (c) { return '<option ' + (c.반 === t.담당반 ? 'selected' : '') + '>' + esc(c.반) + '</option>'; })).join('');
+  var clsOpts = ['<option value="">맡은 반 없음</option>'].concat(S.boot.classes.map(function (c) { return '<option ' + (c.반 === t.담당반 ? 'selected' : '') + '>' + esc(c.반) + '</option>'; })).join('');
   var perms = PERMS.map(function (p) {
     return '<label class="perm' + (pf[p[0]] ? ' on' : '') + '"><input type="checkbox" id="pm_' + p[0] + '" ' + (pf[p[0]] ? 'checked' : '') + (can ? '' : ' disabled') +
       ' onchange="permTick(\'' + p[0] + '\');this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>';
   }).join('');
   var f = function (k, ph, type) { return '<label>' + k + '</label><input id="t_' + k + '" type="' + (type || 'text') + '" value="' + esc(t[k] || '') + '" placeholder="' + (ph || '') + '">'; };
   modal('<h2>' + (name ? '선생님 정보' : '선생님 추가') + '</h2>' + f('이름') +
-    '<div class="row"><div>' + f('직분', '집사, 권사, 청년…') + '</div><div>' + '<label>역할</label><input id="t_역할" value="' + esc(roleOnly(t.역할)) + '" placeholder="총무, 회계 (여러 개는 쉼표로)">' + '</div></div>' +
+    '<div class="row"><div>' + f('직분', '집사, 권사, 청년…') + '</div><div>' + '<label>역할</label><input id="t_역할" value="' + esc(roleOnly(t.역할)) + '" placeholder="총무, 방송 (여러 개는 쉼표로)">' + '</div></div>' +
     '<p class="muted" style="margin:.3rem 0 0;font-size:.8rem">' + ic('org') + ' 조직표와 이어져 있어요. 직분이 목사 · 전도사 · 강도사면 \'교역자\' 칸에, 역할에 부장 · 총무 · 회계 · 서기 등을 적으면 그 칸에 들어가요.</p>' +
     ((t.역할들 || []).length ? '<div class="hint" style="margin-top:.35rem"><b>맡은 역할 ' + t.역할들.length + '개</b>: ' + t.역할들.map(esc).join(' · ') + '<br><small>담당반 · 조직표 · 찬양팀 · 찬양 인도 · 임역원에서 이름으로 모아요</small></div>' : '') +
     (t.점검 || []).map(function (w) { return '<div class="hint warn" style="margin-top:.35rem">' + esc(w.m) + '</div>'; }).join('') +
-    '<div class="row"><div><label>담당반</label><select id="t_담당반">' + clsOpts + '</select></div><div style="flex:0 0 8rem"><label>자리</label><select id="t_자리"><option>담임</option><option' + (tPos(t) === '부담임' ? ' selected' : '') + '>부담임</option></select></div></div>' +
+    '<div class="row"><div><label>담당반</label><select id="t_담당반" onchange="tSeatTick()">' + clsOpts + '</select></div><div style="flex:0 0 8rem"><label>자리</label><select id="t_자리"' + (CLS_RE.test(t.담당반 || '') ? '' : ' disabled') + '>' + T_SEATS.map(function (p) { return '<option' + (tPos(t) === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div></div>' +
+    '<p class="muted" style="margin:.3rem 0 0;font-size:.8rem">반을 맡지 않는 선생님(부장 · 총무 · 방송 · 찬양 등)은 <b>맡은 반 없음</b>으로 두고, 위 <b>역할</b>에 하는 일을 적어 주세요.</p>' +
     f('연락처', '010-0000-0000', 'tel') + (t.번호 ? '' : '<p class="muted" style="margin:.3rem 0 0">내 번호를 정하기 전에는 뒷자리 4자리로 들어와요.</p>') +
     (name && name !== S.user && (can || !pf.권한지정) ? '<button class="btn light small" style="margin-top:.4rem" onclick="pinTemp({name:\'' + esc(name) + '\'},\'' + esc(callName(name)) + '\')">로그인 번호를 잊었을 때 · 임시 번호 만들기</button>' : '') +
     '<div class="row"><div><label>생일 (월-일)</label><input id="t_생일" value="' + esc(TF.생일) + '" placeholder="03-15"></div><div style="flex:0 0 7rem">' + luSel('t_양음력', TF.양음력) + '</div></div>' +
@@ -3558,10 +3596,11 @@ function teacherForm(name, list) {
     '<button class="btn" style="margin-top:1rem" onclick="saveTeacher(\'' + esc(name) + '\')">저장</button>' +
     (name && name !== S.user ? '<button class="btn danger" style="margin-top:.5rem" onclick="delTeacher(\'' + esc(name) + '\')">이 선생님 삭제</button>' : ''));
 }
+function tSeatTick() { $('t_자리').disabled = !CLS_RE.test($('t_담당반').value); }
 function saveTeacher(orig) {
   var o = { _orig: orig };
   ['이름', '직분', '역할', '담당반', '연락처'].forEach(function (k) { o[k] = $('t_' + k).value.trim(); });
-  o.역할 = withPos(o.역할, o.담당반 ? $('t_자리').value : '');
+  o.역할 = withPos(o.역할, CLS_RE.test(o.담당반) ? $('t_자리').value : '');
   if (isSuper()) { var f = {}; PERMS.forEach(function (p) { f[p[0]] = $('pm_' + p[0]).checked; }); o.권한 = permStr(f); o.시작연도 = $('t_시작연도').value; o.끝연도 = $('t_끝연도').value; }
   // 생일 · 주소는 바꾼 것만 보냄
   var b = $('t_생일').value.trim(), bm = b.match(/^(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?$/) || b.match(/^(\d{2})(\d{2})$/);
@@ -3581,58 +3620,63 @@ function delTeacher(name) {
   call('deleteTeacher', { name: name }).then(forP(function () { delete CACHE.org; delete CACHE.directory; closeModal(); S.params._data = null; render(); reloadBoot(); toast('삭제했어요'); }));
 }
 
-/* ---- 반 편성 · 담임 배정 ---- */
+/* ---- 반 편성 · 선생님 배정 ---- */
 VIEWS.admClasses = function () {
   var ts = S.boot.teachers;
   var cards = S.boot.classes.map(function (c) {
-    var mine = ts.filter(function (t) { return t.담당반 === c.반; }).sort(function (a, b) { return (tPos(a) === '담임' ? 0 : 1) - (tPos(b) === '담임' ? 0 : 1); });
+    var mine = ts.filter(function (t) { return t.담당반 === c.반; }).sort(function (a, b) { return T_SEATS.indexOf(tPos(a)) - T_SEATS.indexOf(tPos(b)); });
     var n = students().filter(function (s) { return s.반 === c.반 && s.상태 === '재적'; }).length;
     return '<div class="card"><div style="display:flex;align-items:center;gap:.5rem"><h3 style="flex:1;margin:0">' + (c.통합 ? cLabel(c.반) : esc(c.반) + (CLS_RE.test(c.반) ? '반' : '')) + ' <span class="muted">' + (c.통합 ? '' : esc(c.성별 || '') + ' · ') + '재적 ' + n + '명' + (c.통합 ? ' (' + ['여', '남'].map(function (g) { return g + ' ' + students().filter(function (s) { return s.반 === c.반 && s.상태 === '재적' && s.성별 === g; }).length; }).join(' · ') + ')' : '') + '</span>' +
       (c.통합 ? ' <span class="badge w">반배정 전</span>' : '') + '</h3>' +
       '<button class="btn light small" onclick="classMenu(\'' + esc(c.반) + '\')">설정</button></div>' +
       '<div class="chips wrap">' + (mine.map(function (t) {
         return '<button class="chip on" onclick="tSeatMenu(\'' + esc(t.이름) + '\',\'' + esc(c.반) + '\')">' + esc(t.이름) + ' <small style="opacity:.8">' + tPos(t) + '</small></button>';
-      }).join('') || '<span class="muted">담임 미배정</span>') +
+      }).join('') || '<span class="muted">선생님 미배정</span>') +
       '<button class="chip" onclick="pickTeacherFor(\'' + esc(c.반) + '\')">+ 선생님</button></div></div>';
   }).join('');
-  var free = ts.filter(function (t) { return !t.담당반; }).map(function (t) { return '<span class="chip">' + esc(t.이름) + '</span>'; }).join('');
-  return topbar('반 편성 · 담임 배정') +
-    '<div class="hint" style="margin-top:.7rem">[+ 선생님]으로 담임 · 부담임을 배정해요. 한 반에 담임 · 부담임을 여러 명 둘 수 있고, 한 선생님은 한 반만 맡아요. 이름을 누르면 담임 ↔ 부담임 바꾸기 · 배정 해제.</div>' +
-    (S.boot.classes.some(function (c) { return c.통합; }) ? '<div class="hint warm"><b>통합반 (반배정 전)</b> · 아직 반을 나누지 않은 학년은 한 반(예: 3-통합)으로 모여 있고, 학생마다 성별이 보여요.<br><b>반배정 하는 법</b> ① [+ 반 추가]로 3-1, 3-2 … 만들기 ② <a href="#" onclick="go(\'admStudents\',{f:\'3-통합\'});return false">학생 반 배정</a>에서 학생마다 반 고르고 [한꺼번에 저장] ③ 담임 · 부담임 배정 ④ 비어 있는 통합반은 [설정] → 이 반 삭제</div>' : '') +
-    '<div class="card"><h3>반이 없는 선생님 <span class="muted">' + ts.filter(function (t) { return !t.담당반; }).length + '명</span></h3><div class="chips wrap">' + (free || '<span class="muted">없음</span>') + '</div></div>' +
+  var free = ts.filter(function (t) { return !t.담당반; }).map(function (t) { return '<span class="chip">' + esc(t.이름) + (roleOnly(t.역할) ? ' <small style="opacity:.75">' + esc(roleOnly(t.역할)) + '</small>' : '') + '</span>'; }).join('');
+  return topbar('반 편성 · 선생님 배정') +
+    '<div class="hint" style="margin-top:.7rem">[+ 선생님]으로 담임 · 부담임 · 보조교사를 배정해요. 한 반에 여러 명 둘 수 있고, 한 선생님은 한 반만 맡아요. 이름을 누르면 자리 바꾸기 · 배정 해제. 부장 · 총무 · 방송처럼 반을 맡지 않는 선생님은 배정하지 않아도 돼요.</div>' +
+    (S.boot.classes.some(function (c) { return c.통합; }) ? '<div class="hint warm"><b>통합반 (반배정 전)</b> · 아직 반을 나누지 않은 학년은 한 반(예: 3-통합)으로 모여 있고, 학생마다 성별이 보여요.<br><b>반배정 하는 법</b> ① [+ 반 추가]로 3-1, 3-2 … 만들기 ② <a href="#" onclick="go(\'admStudents\',{f:\'3-통합\'});return false">학생 반 배정</a>에서 학생마다 반 고르고 [한꺼번에 저장] ③ 선생님 배정 ④ 비어 있는 통합반은 [설정] → 이 반 삭제</div>' : '') +
+    '<div class="card"><h3>반을 맡지 않는 선생님 <span class="muted">' + ts.filter(function (t) { return !t.담당반; }).length + '명</span></h3><div class="chips wrap">' + (free || '<span class="muted">없음</span>') + '</div></div>' +
     '<button class="btn light" onclick="addClass()">+ 반 추가</button>' +
     '<div class="cols">' + cards + '</div>';
 };
 function pickTeacherFor(cls) {
   var hasHead = S.boot.teachers.some(function (t) { return t.담당반 === cls && tPos(t) === '담임'; });
-  var seat = '<div class="seg" style="margin:.4rem 0 .6rem"><label><input type="radio" name="tseat" value="담임"' + (hasHead ? '' : ' checked') + '> 담임</label> &nbsp; <label><input type="radio" name="tseat" value="부담임"' + (hasHead ? ' checked' : '') + '> 부담임</label></div>';
+  var seat = !CLS_RE.test(cls) ? '' : '<div class="wchips" id="tseat" style="margin:.4rem 0 .6rem">' + T_SEATS.map(function (p) { return '<button data-v="' + p + '" class="' + (p === (hasHead ? '부담임' : '담임') ? 'on' : '') + '" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function (b) { b.classList.remove(\'on\'); });this.classList.add(\'on\')">' + p + '</button>'; }).join('') + '</div>';
   var rows = S.boot.teachers.filter(function (t) { return t.담당반 !== cls; }).map(function (t) {
-    return '<button class="list-item" onclick="assignT(\'' + esc(t.이름) + '\',\'' + esc(cls) + '\',(document.querySelector(\'input[name=tseat]:checked\')||{}).value)"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b><br><span class="muted">' + (t.담당반 ? '지금 ' + esc(t.담당반) + '반 → ' + esc(cls) + '반으로 옮김' : '반 없음') + '</span></span></button>';
+    return '<button class="list-item" onclick="assignT(\'' + esc(t.이름) + '\',\'' + esc(cls) + '\',((document.querySelector(\'#tseat .on\')||{dataset:{}}).dataset.v||\'\'))"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b><br><span class="muted">' + (t.담당반 ? '지금 ' + cN(t.담당반) + ' → ' + cN(cls) + '으로 옮김' : esc(roleOnly(t.역할)) || '맡은 반 없음') + '</span></span></button>';
   }).join('');
-  modal('<h2>' + esc(cls) + '반 담임 · 부담임 배정</h2>' + seat + rows);
+  modal('<h2>' + cN(cls) + ' 선생님 배정</h2>' + seat + rows);
 }
 function tSeatMenu(name, cls) {
-  var t = S.boot.teachers.filter(function (x) { return x.이름 === name; })[0] || {}, other = tPos(t) === '담임' ? '부담임' : '담임';
-  modal('<h2>' + esc(name) + ' <span class="muted" style="font-size:.9rem">' + esc(cls) + '반 ' + tPos(t) + '</span></h2>' +
-    '<button class="btn" style="margin-top:.6rem" onclick="assignT(\'' + esc(name) + '\',\'' + esc(cls) + '\',\'' + other + '\')">' + other + '(으)로 바꾸기</button>' +
+  var t = S.boot.teachers.filter(function (x) { return x.이름 === name; })[0] || {}, others = CLS_RE.test(cls) ? T_SEATS.filter(function (x) { return x !== tPos(t); }) : [];
+  modal('<h2>' + esc(name) + ' <span class="muted" style="font-size:.9rem">' + cN(cls) + ' ' + tPos(t) + '</span></h2>' +
+    others.map(function (o, i) { return '<button class="btn' + (i ? ' light' : '') + '" style="margin-top:.5rem" onclick="assignT(\'' + esc(name) + '\',\'' + esc(cls) + '\',\'' + o + '\')">' + o + '로 바꾸기</button>'; }).join('') +
     '<button class="btn danger" style="margin-top:.5rem" onclick="assignT(\'' + esc(name) + '\',\'\')">배정 해제</button>');
 }
 function assignT(name, cls, pos) {
   closeModal();
-  S.boot.teachers.forEach(function (t) { if (t.이름 === name) { t.담당반 = cls; t.역할 = withPos(t.역할, cls ? (pos || tPos(t)) : ''); } });
+  S.boot.teachers.forEach(function (t) { if (t.이름 === name) { t.담당반 = cls; t.역할 = withPos(t.역할, CLS_RE.test(cls) ? (pos || tPos(t)) : ''); } });
   S.boot.classes.forEach(function (c) {
     var nm = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }).map(function (t) { return t.이름; }).join(', ');
     if (nm || CLS_RE.test(c.반)) c.담임교사 = nm;
   });
   enqueue('assignTeacher', { name: name, 반: cls, 직: pos || '' });
-  render(); toast(cls ? name + ' → ' + cls + '반' + (pos ? ' ' + pos : '') : name + ' 배정 해제');
+  render(); toast(cls ? name + ' → ' + cN(cls) + (pos ? ' ' + pos : '') : name + ' 배정 해제');
 }
 function addClass() {
   modal('<h2>반 추가</h2><label>반 이름</label><input id="c_n" placeholder="예) 1-3 · 반배정 전이면 3-통합"><p class="muted" style="margin:.3rem 0 0;font-size:.8rem">반을 나누기 전 학년은 \'학년-통합\'(예: 3-통합)으로 만들면 한 반으로 모여요.</p><label>구분</label><select id="c_g"><option value="">-</option><option>여</option><option>남</option><option>혼성</option></select>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveClass()">추가</button>');
 }
+/** 반 이름 바로잡기: '1-3반' · '1학년 3반' → 1-3, '3학년 통합반' → 3-통합 */
+function clsFix(v) {
+  v = String(v || '').trim(); var m = v.match(/^(\d)\s*(?:-|학년)\s*(\d+)\s*반?$/); if (m) return m[1] + '-' + m[2];
+  m = v.match(/^(\d)\s*(?:-|학년)?\s*통합\s*반?$/); return m ? m[1] + '-통합' : v;
+}
 function saveClass() {
-  var n = $('c_n').value.trim(); if (!n) { toast('반 이름을 써 주세요'); return; }
+  var n = clsFix($('c_n').value); if (!n) { toast('반 이름을 써 주세요'); return; }
   call('saveClass', { 반: n, 성별: $('c_g').value }).then(function (classes) { S.boot.classes = classes; closeModal(); render(); toast(cLabel(n) + '을 추가했어요'); });
 }
 function classMenu(cls) {
@@ -3648,7 +3692,7 @@ function saveClassMenu(cls) {
   call('saveClass', o).then(function (cl) { S.boot.classes = cl; closeModal(); render(); toast('저장했어요'); });
 }
 function delClass(cls) {
-  if (!confirm(cls + '반을 삭제할까요? (재적 학생이 있으면 삭제되지 않아요)')) return;
+  if (!confirm(cN(cls) + '을 삭제할까요? (재적 학생이 있으면 삭제되지 않아요)')) return;
   call('deleteClass', { 반: cls }).then(function (classes) {
     S.boot.classes = classes; S.boot.teachers.forEach(function (t) { if (t.담당반 === cls) t.담당반 = ''; });
     closeModal(); render(); toast('삭제했어요');
@@ -3696,7 +3740,7 @@ function saveBulk() {
 
 /* ---- 시트 반영 기록 ---- */
 var KIND = { saveAttendance: '출석', saveNote: '면담', saveNewcomer: '새신자', saveStudent: '학생', saveNotice: '공지', deleteNotice: '공지 삭제', saveMinistry: '사역', deleteMinistry: '사역 삭제',
-  saveTeacherAtt: '교사 출석', saveTabRow: '기록', deleteTabRow: '기록 삭제', assignTeacher: '담임 배정', bulkStudents: '반 배정' };
+  saveTeacherAtt: '교사 출석', saveTabRow: '기록', deleteTabRow: '기록 삭제', assignTeacher: '선생님 배정', bulkStudents: '반 배정' };
 VIEWS.admSync = function () {
   if (!S.params._data) { call('getSyncLog', {}, true).then(forP(function (d) { S.params._data = d; render(); })); return topbar('시트 반영 기록') + '<div class="empty load">불러오는 중…</div>'; }
   var rows = S.params._data.map(function (l) {
@@ -3818,12 +3862,12 @@ VIEWS.admYearDiff = function () {
   };
   var cards = ord.map(function (k) {
     var x0 = d.items[by[k][0]];
-    return '<div class="card"><h3>' + esc(x0.이름) + ' <span class="muted">' + (x0.k === 't' ? '선생님' : x0.반 ? esc(x0.반) + '반' : '학생') + '</span></h3>' + by[k].map(function (i) {
+    return '<div class="card"><h3>' + esc(x0.이름) + ' <span class="muted">' + (x0.k === 't' ? '선생님' : x0.반 ? cN(x0.반) : '학생') + '</span></h3>' + by[k].map(function (i) {
       return '<div class="muted" style="margin-top:.5rem">' + esc(YD_L[d.items[i].f] || d.items[i].f) + '</div><div style="display:flex;gap:.4rem;flex-wrap:wrap">' + opt(i, 'a') + opt(i, 'b') + '</div>';
     }).join('') + '</div>';
   }).join('');
   var miss = d.miss.length ? '<h3 class="org-h">' + d.b + '년 명단에 없는 학생 ' + d.miss.length + '명</h3><p class="muted" style="margin:0 0 .4rem">체크한 학생을 한 학년 올려 ' + d.b + '년 명단에 넣어요</p>' + d.miss.map(function (m, i) {
-    return '<label class="list-item"><input type="checkbox" style="width:auto" ' + (m.on ? 'checked ' : '') + (m.같은이름 ? 'disabled ' : '') + 'onchange="S.params._data.miss[' + i + '].on=this.checked;render()"><span class="grow"><b>' + esc(m.이름) + '</b> <span class="muted">' + esc(m.반) + '반 → ' + (m.새반 ? esc(m.새반) + '반' : '반 미정') + (m.상태 !== '재적' ? ' · ' + esc(m.상태) : '') + '</span>' +
+    return '<label class="list-item"><input type="checkbox" style="width:auto" ' + (m.on ? 'checked ' : '') + (m.같은이름 ? 'disabled ' : '') + 'onchange="S.params._data.miss[' + i + '].on=this.checked;render()"><span class="grow"><b>' + esc(m.이름) + '</b> <span class="muted">' + cN(m.반) + ' → ' + (m.새반 ? cN(m.새반) : '반 미정') + (m.상태 !== '재적' ? ' · ' + esc(m.상태) : '') + '</span>' +
       (m.같은이름 ? '<br><span class="muted">' + d.b + '년에 같은 이름이 있어요. 같은 사람인지 학생 명단에서 확인해 주세요</span>' : '') + '</span></label>';
   }).join('') : '';
   var n = d.items.filter(function (x) { return x.pick; }).length + d.miss.filter(function (m) { return m.on; }).length;
@@ -3874,7 +3918,7 @@ VIEWS.home = function () {
     '<div class="hx">' +
     '<div class="welcome"><div><b>' + esc(callName(S.user)) + ',</b><span>' + greet() + (isAdmin() ? ' <button class="gedit" onclick="greetForm()" aria-label="인사말 고치기">' + ic('pen') + '</button>' : '') + '</span></div><i class="wb">' + brandName() + '</i></div>' +
     '<div class="hero2"><button class="main-att" onclick="openAttend()"><span class="tx"><small>' + ic('calendar') + (xdT ? shortD(todayStr()) + ' ' + esc(xdT.이름) : shortD(sun) + ' 주일예배') + '</small>' +
-    '<b>' + (hc ? esc(hc) + '반 출석 체크' : '출석 체크') + '</b><p>' + (xdT ? '오늘은 ' + esc(xdT.이름) + '! 함께한 친구들을 기록해 주세요.' : attLine(sun, fut)) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
+    '<b>' + (hc ? cN(hc) + ' 출석 체크' : '출석 체크') + '</b><p>' + (xdT ? '오늘은 ' + esc(xdT.이름) + '! 함께한 친구들을 기록해 주세요.' : attLine(sun, fut)) + '</p></span><span class="go">' + ic('arrow') + '</span></button>' +
     myAttCard() + '</div>' + attDraftCard() + missCard() +
     weekCard(n) + memoCard() + rqCard() + birthdayCard() + installBanner() + '</div>' +
     G('학생', M('student', '학생 명단', 'students', 't-blue', '학생 명단 연락처 반 추가') +
@@ -3889,7 +3933,7 @@ VIEWS.home = function () {
       M('chat', '은혜나눔', 'grace', 't-rose', '은혜나눔 찬양 말씀 묵상 댓글 이모지 학생') +
       M('calendar', '교회력', 'churchyear', 't-lilac', '교회력 절기 대림절 성탄절 사순절 부활절 성령강림절 총회 제정주일') +
       M('star', '임역원', 'officers', 't-peach', '임역원 회의') +
-      M('org', '조직표', 'org', 't-lime', '교사 조직 섬김이 담임')) +
+      M('org', '조직표', 'org', 't-lime', '교사 조직 섬김이 담임 부담임 보조교사')) +
     G('기록 · 운영', M('chart', '출석 통계', 'stats', 't-sky', '학생 출석률') +
       M('doc', '주간 보고서', 'report', 't-sky', '서기 주간 교육활동 보고서 헌금 출석 결재') +
       M('coin', '회계', 'finance', 't-lime', '예산 후원 지출 수입') +
@@ -4039,7 +4083,7 @@ function menuFilter(q) {
     if (q.length > 1) {
       var stu = students().filter(function (s) { return String(s.이름).replace(/\s+/g, '').indexOf(q) >= 0 && s.상태 !== '졸업'; }).slice(0, 12), tch = (S.boot.teachers || []).filter(function (t) { return String(t.이름).indexOf(q) >= 0; }).slice(0, 8);
       var li = function (n, sub, go) { return '<button class="list-item" onclick="' + go + '"><span class="av">' + esc(n.charAt(0)) + '</span><span class="grow"><b>' + esc(n) + '</b> <span class="muted">' + esc(sub) + '</span></span>' + ic('next') + '</button>'; };
-      h = stu.map(function (s) { return li(s.이름, s.반 + '반 학생' + (s.상태 !== '재적' ? ' · ' + s.상태 : ''), 'go(\'student\',{id:\'' + s.ID + '\'})'); }).join('') +
+      h = stu.map(function (s) { return li(s.이름, cN(s.반) + ' 학생' + (s.상태 !== '재적' ? ' · ' + s.상태 : ''), 'go(\'student\',{id:\'' + s.ID + '\'})'); }).join('') +
         tch.map(function (t) { return li(t.이름, (t.직분 ? t.직분 + ' · ' : '') + '선생님', 'go(\'directory\',{q:\'' + esc(t.이름) + '\'})'); }).join('');
       hit += stu.length + tch.length;
     }
@@ -4119,7 +4163,7 @@ VIEWS.settings = function () {
     return '<button class="set-row ' + (cls || '') + '" onclick="' + onclick + '"><span class="si">' + ic(icon) + '</span><span class="st"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="sv">' + (right || '') + ic('next') + '</span></button>';
   };
   return topbar('설정') +
-    '<div class="set-group"><h4>내 정보</h4><button class="set-row" onclick="myInfoForm()"><span class="si">' + ic('user') + '</span><span class="st"><b>' + esc(callName(S.user)) + '</b><small>' + (hc ? esc(hc) + '반 담임 · ' : '') + esc(b.year) + '년 · 연락처 · 생일 · 주소 고치기</small></span><span class="sv">' + ic('next') + '</span></button></div>' +
+    '<div class="set-group"><h4>내 정보</h4><button class="set-row" onclick="myInfoForm()"><span class="si">' + ic('user') + '</span><span class="st"><b>' + esc(callName(S.user)) + '</b><small>' + (function (t) { var x = t && tSub(t); return x ? esc(x) + ' · ' : ''; })(personOf(S.user)) + esc(b.year) + '년 · 연락처 · 생일 · 주소 고치기</small></span><span class="sv">' + ic('next') + '</span></button></div>' +
     '<div class="set-group">' + row('shield', '내 번호 바꾸기', '로그인할 때 누르는 숫자 4자리', 'pinBox(S.boot.pinNeed||0)') + '</div>' +
     '<div class="set-group" id="setScr"><h4>화면 · 디자인</h4><div class="set-row"><span class="si">' + ic('type') + '</span><span class="st"><b>글씨 크기</b><small>' + SIZE_NAMES[step - 1] + ' (' + step + ' / ' + SIZES.length + ')</small></span>' +
     fsSeg() + '</div>' + dsgPick() +
@@ -4252,9 +4296,10 @@ VIEWS.org = function () {
   }
   // 담임 (반 편성에서)
   var cls = S.boot.classes.filter(function (c) { return c.담임교사 || CLS_RE.test(c.반); });
-  html += '<h3 class="org-h">반 담임</h3><div class="org-grid">' + cls.map(function (c) {
-    var tt = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }), hd = tt.filter(function (t) { return tPos(t) === '담임'; }), sb = tt.filter(function (t) { return tPos(t) === '부담임'; });
-    var nm = tt.length ? (hd.length ? hd.map(function (t) { return esc(t.이름); }).join(', ') : '') + (sb.length ? (hd.length ? '<br>' : '') + '<small style="font-weight:600">부담임 ' + sb.map(function (t) { return esc(t.이름); }).join(', ') + '</small>' : '') : esc(c.담임교사 || '');
+  html += '<h3 class="org-h">반 선생님</h3><div class="org-grid">' + cls.map(function (c) {
+    var tt = S.boot.teachers.filter(function (t) { return t.담당반 === c.반; }), hd = tt.filter(function (t) { return /^(담임|담당)$/.test(tPos(t)); });
+    var line = function (p) { var L = tt.filter(function (t) { return tPos(t) === p; }); return L.length ? '<small style="font-weight:600">' + p + ' ' + L.map(function (t) { return esc(t.이름); }).join(', ') + '</small>' : ''; };
+    var nm = tt.length ? [hd.map(function (t) { return esc(t.이름); }).join(', '), line('부담임'), line('보조교사')].filter(Boolean).join('<br>') : esc(c.담임교사 || '');
     return '<button class="node" ' + (canAdm() ? 'onclick="clsSeat(\'' + esc(c.반) + '\')"' : '') + '><small>' + cLabel(c.반) + (c.성별 && !c.통합 ? ' · ' + esc(c.성별) : '') + '</small><b>' + (nm || '<span class="muted">미배정</span>') + '</b></button>';
   }).join('') + '</div>';
   // 팀들
@@ -4277,7 +4322,7 @@ VIEWS.org = function () {
 /** 조직표 '반 담임' 칸: 담임 · 부담임 바꾸기 (반 편성과 같은 저장) */
 function clsSeat(cls) {
   var tt = S.boot.teachers.filter(function (t) { return t.담당반 === cls; });
-  modal('<h2>' + cLabel(cls) + ' 담임 · 부담임</h2>' + (tt.map(function (t) {
+  modal('<h2>' + cLabel(cls) + ' 선생님</h2>' + (tt.map(function (t) {
     return '<button class="list-item" onclick="tSeatMenu(\'' + esc(t.이름) + '\',\'' + esc(cls) + '\')"><span class="av">' + esc(t.이름.charAt(0)) + '</span><span class="grow"><b>' + esc(t.이름) + '</b><br><span class="muted">' + tPos(t) + ' · 눌러서 바꾸기 · 해제</span></span></button>';
   }).join('') || '<p class="muted">아직 배정한 선생님이 없어요</p>') +
     '<button class="btn" style="margin-top:.8rem" onclick="pickTeacherFor(\'' + esc(cls) + '\')">+ 선생님 배정</button>');
@@ -4314,7 +4359,7 @@ VIEWS.prayer = function () {
   var cur = rows.filter(function (r) { return r.날짜 >= ns; })[0];
   var hero = cur ? '<div class="hero" style="margin-top:.7rem"><div class="eyebrow">' + (cur.날짜 === ns ? '이번 주일' : '다음 순서') + ' · ' + esc(fmtD(cur.날짜)) + '</div>' +
     '<div class="row" style="margin-top:.6rem"><div><div class="meta">대표기도</div><div class="hi">' + (esc(cur.기도자) || '미정') + '</div></div><div><div class="meta">봉헌</div><div class="hi">' + (esc(cur.봉헌) || '미정') + '</div></div></div>' +
-    (cur.학년반 ? '<div class="meta">' + esc(cur.학년반) + '반 순서</div>' : '') + '</div>' : '';
+    (cur.학년반 ? '<div class="meta">' + cN(cur.학년반) + ' 순서</div>' : '') + '</div>' : '';
   var months = {}, order = [];
   rows.forEach(function (r) { var m = r.날짜.slice(0, 7); if (!months[m]) { months[m] = []; order.push(m); } months[m].push(r); });
   var list = order.map(function (m) {
@@ -4349,7 +4394,7 @@ function prayerForm(id) {
       { k: '기도자', label: '대표기도', list: S.boot.teachers.map(function (t) { return t.이름; }).concat(students().map(function (s) { return s.이름; })) },
       { k: '봉헌', label: '봉헌 (반·팀·이름)', ph: '예) 1-1반, 서기팀' },
       { k: '비고', label: '비고' }
-    ], fmtD(r.날짜) + (r.학년반 ? ' · ' + r.학년반 + '반' : '') + ' 순서');
+    ], fmtD(r.날짜) + (r.학년반 ? ' · ' + cN(r.학년반) : '') + ' 순서');
     var del = document.querySelector('#modal .btn.danger'); if (del) del.remove();
     return;
   }
@@ -4447,7 +4492,7 @@ VIEWS.officers = function (p) {
   var stuOf = function (n) { return students().filter(function (s) { return s.이름 === n; })[0] || {}; };
   var cards = offs.map(function (o) {
     var st = stuOf(o.이름), phone = o.연락처 || st.연락처, cls = o.반 || st.반;
-    return '<div class="node officer" ' + (edO ? 'onclick="officerForm(\'' + o.ID + '\')"' : '') + '><small>' + esc(o.직책) + '</small><b>' + esc(o.이름) + '</b><em>' + (cls ? esc(cls) + '반' : '') + (o.비고 ? ' · ' + esc(o.비고) : '') + '</em>' +
+    return '<div class="node officer" ' + (edO ? 'onclick="officerForm(\'' + o.ID + '\')"' : '') + '><small>' + esc(o.직책) + '</small><b>' + esc(o.이름) + '</b><em>' + (cls ? cN(cls) : '') + (o.비고 ? ' · ' + esc(o.비고) : '') + '</em>' +
       (phone ? '<a class="call" href="tel:' + tel(phone) + '" onclick="event.stopPropagation()" style="margin-top:.4rem">' + ic('phone') + '전화</a>' : '') + '</div>';
   }).join('');
   var meets = d['임역원회의'].slice().sort(function (a, b) { return a.날짜 < b.날짜 ? 1 : -1; }).map(function (m) {
@@ -4496,7 +4541,7 @@ VIEWS.attend = function () {
       var mem = students().filter(function (s) { return s.반 === c && s.상태 === '재적'; });
       var pc = students().filter(function (s) { return s.반 === c && a.marks[s.ID] === '출석'; }).length;
       var t = (S.boot.classes.filter(function (x) { return x.반 === c; })[0] || {}).담임교사 || '';
-      return '<button onclick="attClass(\'' + c + '\')"><b>' + c + '반</b><span>' + esc(t) + '<br>재적 ' + mem.length + '명' + (pc ? ' · 출석 ' + pc : '') + '</span></button>';
+      return '<button onclick="attClass(\'' + c + '\')"><b>' + cN(c) + '</b><span>' + esc(t) + '<br>재적 ' + mem.length + '명' + (pc ? ' · 출석 ' + pc : '') + '</span></button>';
     }).join('');
     return topbar('출석 체크') + datebar + '<h3 style="margin:1rem 0 0">어느 반 출석을 체크할까요?</h3><div class="pick">' + pick + '</div>';
   }
@@ -4518,7 +4563,7 @@ VIEWS.attend = function () {
   var nP = list.filter(function (s) { return a.marks[s.ID] === '출석'; }).length;
 
   var fu = isFutureDay(a.date), nc = list.filter(function (s) { return chk[s.ID] && a.marks[s.ID] !== '출석'; }).length;
-  return topbar(a.cls + '반 출석') + datebar +
+  return topbar(cN(a.cls) + ' 출석') + datebar +
     '<div class="chips">' + chips + '</div>' +
     (fu ? '<div class="hint warm" style="margin:0 0 .6rem">' + ic('calendar') + '<span><b>' + fmtD(a.date) + '</b>은 아직 오지 않은 ' + (xd ? '날' : '주일') + '이에요.<br>그날 친구들을 만나고 체크해 주세요. 지금은 명단만 볼 수 있어요.</span></div>'
       : '<p class="muted" style="margin:0 0 .3rem">' + (blank ? '<b>아직 출석을 넣지 않았어요.</b> ' : '') + '온 친구의 이름을 누르고, 다 누르면 아래 <b>[저장하기]</b>를 눌러 주세요. 누르지 않은 친구는 결석이 돼요.</p>') +
@@ -4668,7 +4713,7 @@ function attMiss() {
 }
 function missCard() {
   var dr = attDrafts(), L = attMiss().filter(function (d) { return !dr[d]; }); if (!L.length) return '';   // 이어서 할 것이 있는 날은 위 알림에만
-  return '<div class="missbox mhome"><b>' + esc(homeClass()) + '반 출석이 비어 있는 주일이 있어요</b><div class="wchips">' + L.map(function (d) { return '<button onclick="attOpen(\'' + d + '\')">' + shortD(d) + ' 넣기</button>'; }).join('') + '</div></div>';
+  return '<div class="missbox mhome"><b>' + cN(homeClass()) + ' 출석이 비어 있는 주일이 있어요</b><div class="wchips">' + L.map(function (d) { return '<button onclick="attOpen(\'' + d + '\')">' + shortD(d) + ' 넣기</button>'; }).join('') + '</div></div>';
 }
 function attOpen(d) { S.att = { date: d, cls: (attDrafts()[d] || {}).cls || homeClass(), marks: {}, reasons: {}, touched: {}, showAll: false, loaded: false }; go('attend'); }
 /* 누른 출석은 [저장하기] 전에도 이 기기에 적어 둠: 앱이 꺼져도 다시 열면 이어서 (hs_att_이름_연도 = {날짜: {…}}) */
@@ -4700,7 +4745,7 @@ function attDraftCard() {
   if (S.viewOnly) return '';
   var o = attDrafts(), L = Object.keys(o).sort(); if (!L.length) return '';
   return '<div class="missbox mhome"><b>저장하지 않은 출석이 있어요</b><div class="wchips">' + L.map(function (d) {
-    return '<button onclick="attOpen(\'' + d + '\')">' + esc(shortD(d)) + ' ' + Object.keys(o[d].touched || {}).map(function (c) { return esc(c) + '반'; }).join(', ') + ' 이어서 하기</button><button onclick="attDraftNo(\'' + d + '\')">지우기</button>';
+    return '<button onclick="attOpen(\'' + d + '\')">' + esc(shortD(d)) + ' ' + Object.keys(o[d].touched || {}).map(function (c) { return cN(c); }).join(', ') + ' 이어서 하기</button><button onclick="attDraftNo(\'' + d + '\')">지우기</button>';
   }).join('') + '</div></div>';
 }
 function attDraftNo(d) { if (!confirm(shortD(d) + ' 출석에서 누른 것을 지울까요?')) return; attDraftDel(d); S.att = null; render(); }
@@ -4720,7 +4765,7 @@ function reasonSheet(id) {
   var opt = function (L, v) { return L.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
   var sts = optWith('학생상태', s.상태);
   var fix = canAdm() ? '<div class="row"><div><label>상태</label><select id="rs_st">' + opt(sts.map(function (x) { return [x, x]; }), s.상태) + '</select></div><div><label>반</label><select id="rs_cls">' +
-    opt(classNames().map(function (x) { return [x, /통합$/.test(x) ? cLabel(x) : x + '반']; }), s.반) + '</select></div></div><p class="muted" style="margin:.3rem 0 0;font-size:.8rem">상태와 반은 학생 명단에서도 바뀌어요.</p>' : '';
+    opt(classNames().map(function (x) { return [x, /통합$/.test(x) ? cLabel(x) : cN(x)]; }), s.반) + '</select></div></div><p class="muted" style="margin:.3rem 0 0;font-size:.8rem">상태와 반은 학생 명단에서도 바뀌어요.</p>' : '';
   modal('<h2>' + esc(s.이름) + ' 메모</h2><p class="muted">결석 이유나 특이사항을 남겨 주세요</p><div class="chips wrap">' + quick + '</div>' +
     '<label>직접 쓰기</label><input id="rsn" value="' + esc(cur) + '" placeholder="예) 3부 예배 드림">' + fix +
     '<div class="row" style="margin-top:.8rem"><button class="btn light" onclick="setReason(\'' + id + '\',\'\')">지우기</button><button class="btn" onclick="setReason(\'' + id + '\',$(\'rsn\').value)">확인</button></div>' +
@@ -4737,7 +4782,7 @@ function setReason(id, v) {
   // 상태 · 반을 바꿨으면 바로 저장 (출석은 [저장]을 눌러야 저장됨)
   var s = stuById(id), st = $('rs_st'), cl = $('rs_cls'), it = { ID: id }, say = [];
   if (s && st && st.value !== s.상태) { it.상태 = st.value; say.push(st.value); }
-  if (s && cl && cl.value && cl.value !== s.반) { it.반 = cl.value; say.push(cl.value + '반'); }
+  if (s && cl && cl.value && cl.value !== s.반) { it.반 = cl.value; say.push(cN(cl.value)); }
   if (say.length) {
     if (it.상태) s.상태 = it.상태; if (it.반) s.반 = it.반;
     enqueue('bulkStudents', { items: [it] }); delete CACHE.stats; said = s.이름 + ' → ' + say.join(' · ') + ' (학생 명단에 저장)';
@@ -4748,7 +4793,7 @@ function saveAtt() {
   var a = S.att;
   if (attFutureBlock()) return;
   if (attBlank(a.cls) && !Object.keys(a.touched).length) {   // 아무도 안 온 날도 넣을 수 있게
-    if (!confirm(a.cls + '반에 출석으로 누른 친구가 없어요.\n모두 결석으로 저장할까요?')) return;
+    if (!confirm(cN(a.cls) + '에 출석으로 누른 친구가 없어요.\n모두 결석으로 저장할까요?')) return;
     a.touched[a.cls] = 1; S.dirty = true;
   }
   if (!Object.keys(a.touched).length) { toast('바뀐 내용이 없어요'); return; }
@@ -4770,7 +4815,7 @@ function saveAtt() {
 VIEWS.students = function (p) {
   var cls = p.cls || myClass(), q = (p.q || '').trim();
   var chips = ['전체'].concat(classNames()).map(function (c) {
-    return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="go(\'students\',{cls:\'' + c + '\'},true)">' + (c === '전체' ? c : c + '반') + '</button>';
+    return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="go(\'students\',{cls:\'' + c + '\'},true)">' + (c === '전체' ? c : cN(c)) + '</button>';
   }).join('');
   var list = students().filter(function (s) {
     return (q ? s.이름.indexOf(q) >= 0 : (cls === '전체' || s.반 === cls));
@@ -4793,12 +4838,12 @@ VIEWS.students = function (p) {
 /** 학생 명단 줄여 보기: 이름만 (전체 반이면 반마다 묶음) */
 function stuNames(list, grp) {
   if (!list.length) return '<div class="empty">학생이 없어요</div>';
-  var b = function (s) { return '<button class="' + (s.상태 === '재적' ? '' : 'off') + '" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b>' + (s.상태 !== '재적' ? '<small>' + esc(s.상태) + '</small>' : grp ? '' : '<small>' + esc(s.반) + '반</small>') + '</button>'; };
+  var b = function (s) { return '<button class="' + (s.상태 === '재적' ? '' : 'off') + '" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b>' + (s.상태 !== '재적' ? '<small>' + esc(s.상태) + '</small>' : grp ? '' : '<small>' + cN(s.반) + '</small>') + '</button>'; };
   if (!grp) return '<div class="nmgrid">' + list.map(b).join('') + '</div>';
   var order = classNames(), by = {};
   list.forEach(function (s) { (by[s.반] = by[s.반] || []).push(s); });
   return Object.keys(by).sort(function (a, c) { return order.indexOf(a) - order.indexOf(c); }).map(function (c) {
-    return '<h4 class="nmh">' + esc(c) + '반 · ' + by[c].length + '명</h4><div class="nmgrid">' + by[c].map(b).join('') + '</div>';
+    return '<h4 class="nmh">' + cN(c) + ' · ' + by[c].length + '명</h4><div class="nmgrid">' + by[c].map(b).join('') + '</div>';
   }).join('');
 }
 function studentTable(list, nb) {
@@ -4819,14 +4864,14 @@ VIEWS.student = function (p) {
     return topbar('학생 정보') + '<div class="empty load">불러오는 중…</div>';
   }
   var d = S.params._data, s = d.student;
-  var info = [['반', cInfo(s.반).통합 ? cLabel(s.반) : s.반 + '반'], ['성별', s.성별], ['상태', s.상태], ['생년월일', s.생년월일 ? s.생년월일 + (isLunar(s) ? ' (음력' + (lunFmt() && /^\d{4}-\d{2}-\d{2}/.test(s.생년월일) ? ' · 다음 생일 ' + shortD(nextBday(s.생년월일.slice(5, 10), true, todayStr())) : '') + ')' : '') : ''], ['학교', s.학교], ['보호자', s.보호자], ['등록일', s.등록일]]
+  var info = [['반', cInfo(s.반).통합 ? cLabel(s.반) : cN(s.반)], ['성별', s.성별], ['상태', s.상태], ['생년월일', s.생년월일 ? s.생년월일 + (isLunar(s) ? ' (음력' + (lunFmt() && /^\d{4}-\d{2}-\d{2}/.test(s.생년월일) ? ' · 다음 생일 ' + shortD(nextBday(s.생년월일.slice(5, 10), true, todayStr())) : '') + ')' : '') : ''], ['학교', s.학교], ['보호자', s.보호자], ['등록일', s.등록일]]
     .filter(function (x) { return x[1]; }).map(function (x) { return '<div class="irow"><span class="muted">' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
   info = phRow('학생 연락처', s.연락처, s.이름) + phRow('보호자 연락처', s.보호자연락처, (s.보호자 || s.이름 + ' 보호자')) + info;
   var att = d.attendance.slice(0, 20).reverse();
   var dots = att.map(function (r) { return '<i class="' + (r.상태 === '출석' ? 'p' : 'a') + '" title="' + r.날짜 + '"></i>'; }).join('');
   var pc = d.attendance.filter(function (r) { return r.상태 === '출석'; }).length;
   var past = (d.past || []).map(function (y) {
-    return '<p class="muted" style="margin:.7rem 0 .2rem"><b>' + esc(y.연도) + '년</b> ' + (y.반 ? esc(y.반) + '반 · ' : '') + (y.횟수 ? y.횟수 + '번 기록 중 출석 ' + y.출석 + '번' : '기록 없음') + '</p>' +
+    return '<p class="muted" style="margin:.7rem 0 .2rem"><b>' + esc(y.연도) + '년</b> ' + (y.반 ? cN(y.반) + ' · ' : '') + (y.횟수 ? y.횟수 + '번 기록 중 출석 ' + y.출석 + '번' : '기록 없음') + '</p>' +
       (y.횟수 ? '<div class="dots">' + y.최근.slice().reverse().map(function (r) { return '<i class="' + (r.상태 === '출석' ? 'p' : 'a') + '" title="' + r.날짜 + '"></i>'; }).join('') + '</div>' : '');
   }).join('');
   var notes = d.notes.slice(0, 10).map(noteCard).join('') || '<p class="muted">아직 기록이 없어요</p>';
@@ -4900,7 +4945,7 @@ VIEWS.newcomers = function (p) {
     }).join('');
     return '<div class="card"><div style="display:flex;gap:.6rem;align-items:center"><div style="flex:1"><h3>' + esc(n.이름) + ' <span class="badge">' + esc(n.배정반 || '반 미정') + '</span>' +
       (n.상태 === '등반완료' ? ' <span class="badge g">등반완료</span>' : '') + (/@\d{4}$/.test(n.ID) ? ' <span class="badge w">' + n.ID.slice(-4) + '년에서 이어짐</span>' : '') + '</h3>' +
-      (function () { var s = n.학생ID ? stuById(n.학생ID) : null; return s ? '<a class="muted" style="font-size:.82rem" href="javascript:void 0" onclick="go(\'student\',{id:\'' + s.ID + '\'})">학생 명단 ' + esc(s.반) + '반 · 학생 정보 보기 ›</a>' : ''; })() +
+      (function () { var s = n.학생ID ? stuById(n.학생ID) : null; return s ? '<a class="muted" style="font-size:.82rem" href="javascript:void 0" onclick="go(\'student\',{id:\'' + s.ID + '\'})">학생 명단 ' + cN(s.반) + ' · 학생 정보 보기 ›</a>' : ''; })() +
       '<div class="muted">' + esc(fmtD(n.등록일)) + ' 등록 · ' + esc(n['학교/학년'] || '') + (n.전도자 ? ' · 전도: ' + esc(n.전도자) : '') + '</div></div>' +
       (n.연락처 ? '<a class="call" href="tel:' + tel(n.연락처) + '">' + ic('phone') + '전화</a>' : '') + '</div>' +
       '<div class="muted" style="margin-top:.6rem;font-weight:700">새신자 교육 (눌러서 체크)</div><div class="weeks">' + wks + '</div>' +
@@ -4916,7 +4961,7 @@ function ncLinkAll() {
   call('fillNewcomerLinks', {}).then(forP(function (r) {
     S.params._data = null; delete CACHE.newcomers; delete CACHE.notes; NOTE_REQ = false; render();
     modal('<h2>등반 완료 정리</h2><p><b>' + r.done.length + '명</b>을 정리했어요.</p>' +
-      (r.done.length ? '<div class="chips wrap">' + r.done.map(function (x) { return '<span class="chip">' + esc(x.이름) + ' · ' + esc(x.반) + '반</span>'; }).join('') + '</div>' : '') +
+      (r.done.length ? '<div class="chips wrap">' + r.done.map(function (x) { return '<span class="chip">' + esc(x.이름) + ' · ' + cN(x.반) + '</span>'; }).join('') + '</div>' : '') +
       (r.left.length ? '<h3 style="margin-top:1rem">그대로 둔 새신자 ' + r.left.length + '명</h3><p class="muted">' + r.left.map(function (x) { return esc(x.이름) + ' (' + esc(x.이유) + ')'; }).join(', ') + '</p>' : '') +
       '<button class="btn" style="margin-top:.8rem" onclick="closeModal()">확인</button>');
   }));
@@ -4952,18 +4997,18 @@ function promote(id) {
   var n = ncById(id);
   var L = classNames(), pre = L.indexOf(n.배정반) >= 0 ? n.배정반 : '';
   modal('<h2>학생 명단에 올리기</h2><p class="muted" style="margin:.2rem 0 0"><b>' + esc(n.이름) + '</b> 학생을 어느 반에 올릴까요?</p><label>반</label><select id="pm_cls"><option value="">반을 골라 주세요</option>' +
-    L.map(function (c) { return '<option value="' + esc(c) + '"' + (c === pre ? ' selected' : '') + '>' + (/통합$/.test(c) ? cLabel(c) : esc(c) + '반') + '</option>'; }).join('') +
+    L.map(function (c) { return '<option value="' + esc(c) + '"' + (c === pre ? ' selected' : '') + '>' + (/통합$/.test(c) ? cLabel(c) : cN(c)) + '</option>'; }).join('') +
     '</select><button class="btn" style="margin-top:1rem" onclick="promoteGo(\'' + id + '\')">명단에 올리기</button>');
 }
 function promoteGo(id) {
   var cls = $('pm_cls').value; if (!cls) { toast('반을 골라 주세요'); return; }
-  call('promoteNewcomer', { id: id, 반: cls }).then(forP(function (s) { closeModal(); S.boot.students.push(s); S.params._data = null; render(); toast(cls + '반 명단에 올렸어요'); })).catch(function () {});
+  call('promoteNewcomer', { id: id, 반: cls }).then(forP(function (s) { closeModal(); S.boot.students.push(s); S.params._data = null; render(); toast(cN(cls) + ' 명단에 올렸어요'); })).catch(function () {});
 }
 
 /* ---------- 면담 기록 ---------- */
 function noteCard(n) {
   return '<div class="card"><div class="muted"><b>' + esc(fmtD(n.날짜, !!n.연도)) + '</b> · <span class="badge">' + esc(n.유형) + '</span>' + (n.교사 ? ' · ' + esc(n.교사) : '') + (n.장소 ? ' · ' + esc(n.장소) : '') + '</div>' +
-    '<h3 style="margin-top:.3rem">' + esc(n.이름) + (n.반 ? ' <span class="muted">' + esc(n.반) + '반</span>' : '') + '</h3><div class="pre">' + esc(n.내용) + '</div></div>';
+    '<h3 style="margin-top:.3rem">' + esc(n.이름) + (n.반 ? ' <span class="muted">' + cN(n.반) + '</span>' : '') + '</h3><div class="pre">' + esc(n.내용) + '</div></div>';
 }
 /* ---------- 면담: 학생마다 최근 기록 (출석 체크 · 출석부 · 학생 명단 · 면담 화면에서 같이 씀) ---------- */
 var NOTE_REQ = false;
@@ -4992,7 +5037,7 @@ function notePrev(s, nb) {
 function noteModal(id) {
   if (!CACHE.notes) { call('getNotes', { limit: 120 }).then(function (d) { CACHE.notes = d; noteModal(id); }); return; }
   var s = stuById(id) || {}, list = notesBy()[id] || [], n = list[0];
-  var info = [s.반 ? s.반 + '반' : '', s.상태 && s.상태 !== '재적' ? s.상태 : '', stuBrief(s)].filter(Boolean).join(' · ');
+  var info = [s.반 ? cN(s.반) : '', s.상태 && s.상태 !== '재적' ? s.상태 : '', stuBrief(s)].filter(Boolean).join(' · ');
   modal('<h2>' + esc(s.이름 || '') + ' <span class="muted" style="font-size:.85rem">최근 면담</span></h2>' +
     (info ? '<p class="muted" style="margin:.1rem 0 0">' + esc(info) + '</p>' : '') +
     (s.특이사항 ? '<div class="hint pre" style="margin-top:.5rem">' + esc(s.특이사항) + '</div>' : '') +
@@ -5006,14 +5051,14 @@ VIEWS.notes = function (p) {
   if (!CACHE.notes) CACHE.notes = S.params._data;
   // 반별로 나누고, 학생마다 가장 최근 면담 하나만 (지난 기록은 학생 정보에서)
   var cls = p.cls || homeClass() || '전체', nb = notesBy(), all = classNames();
-  var chips = ['전체'].concat(all).map(function (c) { return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? c : c + '반') + '</button>'; }).join('');
+  var chips = ['전체'].concat(all).map(function (c) { return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? c : cN(c)) + '</button>'; }).join('');
   var show = cls === '전체' ? all : [cls];
   var html = show.map(function (c) {
     var mem = students().filter(function (s) { return s.반 === c && (s.상태 === '재적' || nb[s.ID]); });
     var has = mem.filter(function (s) { return nb[s.ID]; }).sort(function (a, b) { return nb[a.ID][0].날짜 < nb[b.ID][0].날짜 ? 1 : -1; });
     var none = mem.filter(function (s) { return !nb[s.ID] && s.상태 === '재적'; });
     var t = (S.boot.classes.filter(function (x) { return x.반 === c; })[0] || {}).담임교사 || '';
-    return '<div class="ncls"><h3>' + esc(c) + '반</h3><span class="muted">' + esc(t) + (t ? ' · ' : '') + '면담 ' + has.length + ' / ' + mem.length + '명</span></div>' +
+    return '<div class="ncls"><h3>' + cN(c) + '</h3><span class="muted">' + esc(t) + (t ? ' · ' : '') + '면담 ' + has.length + ' / ' + mem.length + '명</span></div>' +
       has.map(function (s) {
         var n = nb[s.ID][0], more = nb[s.ID].length - 1;
         return '<button class="nrow" onclick="noteModal(\'' + s.ID + '\')"><div class="nr-h"><b>' + esc(s.이름) + '</b><span class="muted">' + esc(shortD(n.날짜)) + ' · ' + esc(n.유형 || '') + (n.교사 ? ' · ' + esc(n.교사) : '') + (more ? ' · 지난 기록 ' + more + '개' : '') + '</span></div>' +
@@ -5034,9 +5079,9 @@ function drawNoteForm() {
   var picked = NF.sid ? stuById(NF.sid) : null;
   var who;
   if (picked) {
-    who = '<div class="list-item"><span class="grow"><b>' + esc(picked.이름) + '</b> <span class="muted">' + esc(picked.반) + '반</span></span><button class="btn light small" onclick="NF.sid=\'\';drawNoteForm()">바꾸기</button></div>';
+    who = '<div class="list-item"><span class="grow"><b>' + esc(picked.이름) + '</b> <span class="muted">' + cN(picked.반) + '</span></span><button class="btn light small" onclick="NF.sid=\'\';drawNoteForm()">바꾸기</button></div>';
   } else {
-    who = '<div class="chips">' + classNames().map(function (c) { return '<button class="chip ' + (c === NF.cls ? 'on' : '') + '" onclick="NF.cls=\'' + c + '\';drawNoteForm()">' + c + '반</button>'; }).join('') + '</div>' +
+    who = '<div class="chips">' + classNames().map(function (c) { return '<button class="chip ' + (c === NF.cls ? 'on' : '') + '" onclick="NF.cls=\'' + c + '\';drawNoteForm()">' + cN(c) + '</button>'; }).join('') + '</div>' +
       '<div class="chips wrap">' + students().filter(function (s) { return s.반 === NF.cls; }).map(function (s) {
         return '<button class="chip" onclick="NF.sid=\'' + s.ID + '\';drawNoteForm()">' + esc(s.이름) + '</button>';
       }).join('') + '</div>';
@@ -5091,7 +5136,7 @@ VIEWS.stats = function (p) {
     body = per + '<p class="muted" style="margin:0 0 .3rem">반을 누르면 그 반 학생별 출석이 바로 아래에 펼쳐져요</p>' +
       d.classes.filter(function (c) { return CLS_RE.test(c.반); }).map(function (c) {
         var rate = all ? (c.전체출석률 || 0) : f4 ? (c.출석률4 || 0) : c.평균출석률, open = p.c === c.반;
-        var item = '<button class="list-item" onclick="S.params.c=' + (open ? 'null' : '\'' + c.반 + '\'') + ';render()" style="display:block;width:100%"><div style="display:flex;justify-content:space-between"><b>' + c.반 + '반 <span class="muted" style="font-weight:600">' + (open ? '▲ 접기' : '▼ 학생별') + '</span></b>' +
+        var item = '<button class="list-item" onclick="S.params.c=' + (open ? 'null' : '\'' + c.반 + '\'') + ';render()" style="display:block;width:100%"><div style="display:flex;justify-content:space-between"><b>' + cN(c.반) + ' <span class="muted" style="font-weight:600">' + (open ? '▲ 접기' : '▼ 학생별') + '</span></b>' +
           '<span><b>' + (last.반별[c.반] || 0) + '명</b> <span class="muted">/ 재적 ' + c.재적 + '</span></span></div>' +
           '<div class="meter"><i style="width:' + rate + '%"></i></div><div class="muted">' + perL + ' 평균 출석률 ' + rate + '%</div></button>';
         if (!open) return item;
@@ -5104,7 +5149,7 @@ VIEWS.stats = function (p) {
       '<button class="btn light" style="margin-top:.6rem" onclick="go(\'sheet\',{per:\'' + (all ? '올해' : f4 ? '4주' : '12주') + '\'})">' + ic('grid') + ' 날짜별 O · X 표로 보기 (출석부)</button>';
   } else if (tab === '연락') {
     body = '<p class="muted" style="margin:.2rem 0 .3rem">3주 이상 출석하지 못한 재적 학생이에요 · 이름을 누르면 학생 정보</p>' + (d.needCare.slice(0, 30).map(function (s) {
-      return '<div class="list-item"><div class="grow" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b> <span class="muted">' + s.반 + '반</span><br><span class="badge w">' + s.결석주수 + '주째 못 나옴</span> <span class="muted">마지막 ' + shortD(s.최근출석) + '</span></div>' +
+      return '<div class="list-item"><div class="grow" onclick="go(\'student\',{id:\'' + s.ID + '\'})"><b>' + esc(s.이름) + '</b> <span class="muted">' + cN(s.반) + '</span><br><span class="badge w">' + s.결석주수 + '주째 못 나옴</span> <span class="muted">마지막 ' + shortD(s.최근출석) + '</span></div>' +
         (s.연락처 ? '<a class="call" href="tel:' + tel(s.연락처) + '">' + ic('phone') + '전화</a>' : '') + '</div>';
     }).join('') || '<div class="empty">모두 잘 나오고 있어요</div>');
   } else {
@@ -5177,7 +5222,7 @@ VIEWS.sheet = function (p) {
     '<div class="chips">' + ['4주', '12주', '올해', '작년'].map(function (x) {
       return '<button class="chip ' + (x === per ? 'on' : '') + '" onclick="go(\'sheet\',{per:\'' + x + '\',cls:\'' + cls + '\'},true)">' + (x === '4주' ? '최근 4주' : x === '12주' ? '최근 12주' : x === '올해' ? y + '년' : (y - 1) + '년') + '</button>';
     }).join('') + '<span style="width:.6rem"></span>' + ['전체'].concat(classNames()).map(function (c) {
-      return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? '전체 반' : c + '반') + '</button>';
+      return '<button class="chip ' + (c === cls ? 'on' : '') + '" onclick="S.params.cls=\'' + c + '\';render()">' + (c === '전체' ? '전체 반' : cN(c)) + '</button>';
     }).join('') + '</div>';
   var rg = sheetRange(per), from = rg.from;
   if (!S.params._data) {
@@ -5207,14 +5252,14 @@ VIEWS.sheet = function (p) {
   var missL = [], missD = {};
   dl.forEach(function (d) {
     var cs = order.filter(function (c) { return clsIn[c] && miss(c, d); });
-    if (cs.length) { missD[d] = 1; missL.push('<b>' + shortD(d) + '</b> ' + cs.map(function (c) { return esc(c) + '반'; }).join(' · ')); }
+    if (cs.length) { missD[d] = 1; missL.push('<b>' + shortD(d) + '</b> ' + cs.map(function (c) { return cN(c); }).join(' · ')); }
   });
   var tot = dl.map(function () { return 0; });
   var curCls = '', body = '', nb = notesBy();
   list.forEach(function (s) {
     if (cls === '전체' && s.반 !== curCls) {
       curCls = s.반;
-      body += '<tr class="grp"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + esc(s.반) + '반</td>' +
+      body += '<tr class="grp"><td class="c1">' + esc(s.반) + '</td><td class="c2">' + cN(s.반) + '</td>' +
         dl.map(function (d) { return miss(s.반, d) ? '<td class="ms">누락</td>' : '<td></td>'; }).join('') + '<td colspan="2"></td></tr>';
     }
     var cnt = 0, days = 0;
@@ -6028,7 +6073,7 @@ function delNotice(id) { if (!confirm('이 공지를 삭제할까요?')) return;
 
 
 /* ========================= 접수: 앱 수정 요청 · 고등부 건의 · 사역 기안 =========================
-   누구나 씀 → 관리자 선생님이 상태(접수 → 검토 중 → 승인/보류 → 완료)와 답변. 의견은 볼 수 있는 사람 누구나 */
+   누구나 씀 → 담당 선생님이 상태(접수 → 검토 중 → 승인/보류 → 완료)와 답변. 의견은 볼 수 있는 사람 누구나 */
 var RQ_KIND = { '앱 수정': { icon: 'wrench', cls: 't-sky', label: '앱 수정 요청', ph: '예) 출석부에서 사유를 고를 때 "시험"도 있으면 좋겠어요' },
   '건의': { icon: 'bulb', cls: 't-peach', label: '고등부 건의', ph: '예) 여름수련회 전에 교사 기도 모임을 따로 했으면 해요' },
   '기안': { icon: 'doc', cls: 't-lilac', label: '사역 기안', ph: '이 행사를 왜 하는지, 기대하는 것' } };
@@ -6079,7 +6124,7 @@ VIEWS.requests = function (p) {
   var W = function (kind) { var K = RQ_KIND[kind]; return '<button class="rq-w ' + K.cls + '" onclick="reqForm(\'\',\'' + kind + '\')"><span class="ib">' + ic(K.icon) + '</span><b>' + K.label + '</b></button>'; };
   return topbar('요청 · 건의') +
     '<div class="rq-ws">' + W('앱 수정') + W('건의') + W('기안') + '</div>' +
-    '<div class="hint" style="margin-top:.45rem">앱이 불편한 점, 고등부에 바라는 점, 졸업여행 · 회식 같은 사역 계획을 올려 주세요. 관리자 선생님이 확인하고 답해요.</div>' +
+    '<div class="hint" style="margin-top:.45rem">앱이 불편한 점, 고등부에 바라는 점, 졸업여행 · 회식 같은 사역 계획을 올려 주세요. 담당 선생님이 확인하고 답해요.</div>' +
     '<div class="chips">' + chips + '</div>' + (list || '<div class="empty">' + (mine ? '내가 쓴 접수가 없어요' : '아직 접수된 것이 없어요') + '</div>');
 };
 function REQ_KINDS() { return ['앱 수정', '건의', '기안']; }
@@ -6102,7 +6147,7 @@ function reqForm(id, kind) {
     (plan ? f('행사일', '일시', '예) 2027-02-10 ~ 02-11 (1박 2일)') + f('장소', '장소', '예) 강릉') + f('대상', '대상 · 인원', '예) 고3 12명 + 교사 3명') + f('예산', '예산 (원)', '예) 1200000', 'numeric') : '') +
     '<label>' + (plan ? '목적 · 기대' : '내용') + '</label><textarea id="rq_내용" placeholder="' + esc(K.ph) + '" style="min-height:' + (plan ? '5' : '8') + 'rem">' + esc(r.내용 || '') + '</textarea>' +
     (plan ? '<label>세부 계획</label><textarea id="rq_세부" style="min-height:9rem" placeholder="일정, 준비물, 예산 내역 등">' + esc(r.세부 || '') + '</textarea>' : '') +
-    '<label class="rq-lock"><input type="checkbox" id="rq_공개"' + (r.공개 === '관리자만' ? ' checked' : '') + '> 관리자 선생님만 보기 <span class="muted">(안 고르면 선생님 모두 볼 수 있어요)</span></label>' +
+    '<label class="rq-lock"><input type="checkbox" id="rq_공개"' + (r.공개 === '관리자만' ? ' checked' : '') + '> 담당 선생님만 보기 <span class="muted">(안 고르면 선생님 모두 볼 수 있어요)</span></label>' +
     '<button class="btn" style="margin-top:1rem" onclick="saveReq(\'' + (id || '') + '\',\'' + r.종류 + '\')">' + (id ? '저장' : '올리기') + '</button>');
 }
 function rqTpl(el, t) {
@@ -6115,7 +6160,7 @@ function saveReq(id, kind) {
   var g = function (k) { var e = $('rq_' + k); return e ? e.value.trim() : undefined; };
   var o = { ID: id || undefined, 종류: kind, 제목: g('제목'), 내용: g('내용'), 공개: $('rq_공개').checked ? '관리자만' : '전체', 행사일: g('행사일'), 장소: g('장소'), 대상: g('대상'), 예산: g('예산'), 세부: g('세부') };
   if (!o.제목) { toast('제목을 써 주세요'); return; }
-  call('saveRequest', o).then(function (r) { rqPut(r); rqSeen(r); closeModal(); render(); toast(id ? '고쳤어요' : '올렸어요. 관리자 선생님께 전해져요'); });
+  call('saveRequest', o).then(function (r) { rqPut(r); rqSeen(r); closeModal(); render(); toast(id ? '고쳤어요' : '올렸어요. 담당 선생님께 전해져요'); });
 }
 function reqView(id) {
   var r = rqById(id); if (!r) return;
@@ -6127,11 +6172,11 @@ function reqView(id) {
     return m ? '<div class="mm"><p>' + esc(m[3]) + '</p><small>' + esc(shortD(m[1])) + ' · ' + esc(m[2]) + '</small></div>' : '<div class="mm"><p>' + esc(l) + '</p></div>';
   }).join('');
   modal('<div class="rq-hd"><span class="rq-ic ' + K.cls + '">' + ic(K.icon) + '</span><span>' + esc(K.label) + '</span>' + rqBadge(r.상태) + '</div>' +
-    '<h2 style="margin-top:.35rem">' + esc(r.제목) + '</h2><p class="muted" style="margin:.1rem 0 .5rem">' + esc(r.날짜) + ' · ' + esc(r.작성자) + (r.고친날 ? ' · ' + esc(shortD(r.고친날)) + ' 고침' : '') + (r.공개 === '관리자만' ? ' · 🔒 관리자만 보기' : '') + '</p>' +
+    '<h2 style="margin-top:.35rem">' + esc(r.제목) + '</h2><p class="muted" style="margin:.1rem 0 .5rem">' + esc(r.날짜) + ' · ' + esc(r.작성자) + (r.고친날 ? ' · ' + esc(shortD(r.고친날)) + ' 고침' : '') + (r.공개 === '관리자만' ? ' · 🔒 담당 선생님만 보기' : '') + '</p>' +
     (plan ? '<div class="card rq-plan">' + row('일시', r.행사일) + row('장소', r.장소) + row('대상', r.대상) + row('예산', r.예산 ? Number(r.예산).toLocaleString() + '원' : '') + '</div>' : '') +
     (r.내용 ? (plan ? '<h3 class="mg-h" style="margin-top:.6rem">목적 · 기대</h3>' : '') + '<p class="pre rq-body">' + esc(r.내용) + '</p>' : '') +
     (plan && r.세부 ? '<h3 class="mg-h" style="margin-top:.6rem">세부 계획</h3><p class="pre rq-body">' + esc(r.세부) + '</p>' : '') +
-    (r.답변 || r.처리자 ? '<div class="card rq-ans"><b>' + ic('chat') + ' 관리자 답변</b>' + (r.답변 ? '<p class="pre">' + esc(r.답변) + '</p>' : '') + '<small class="muted">' + esc(r.처리자 || '') + (r.처리일 ? ' · ' + esc(shortD(r.처리일)) : '') + ' · ' + esc(r.상태) + '</small></div>' : '') +
+    (r.답변 || r.처리자 ? '<div class="card rq-ans"><b>' + ic('chat') + ' 답변</b>' + (r.답변 ? '<p class="pre">' + esc(r.답변) + '</p>' : '') + '<small class="muted">' + esc(r.처리자 || '') + (r.처리일 ? ' · ' + esc(shortD(r.처리일)) : '') + ' · ' + esc(r.상태) + '</small></div>' : '') +
     (isAdmin() ? '<div class="card rq-adm"><b>답하기 · 상태</b><div class="chips wrap" id="rq_st">' + RQ_ST.map(function (s) { return '<button class="chip ' + (s === (r.상태 || '접수') ? 'on' : '') + '" data-s="' + s + '" onclick="[].forEach.call(this.parentNode.children,function(c){c.classList.toggle(\'on\',c===this)},this)">' + s + '</button>'; }).join('') + '</div>' +
       '<textarea id="rq_ans" placeholder="답변 (쓴 선생님께 보여요)" style="min-height:4.5rem">' + esc(r.답변 || '') + '</textarea>' +
       '<button class="btn ok" style="margin-top:.5rem" onclick="replyReq(\'' + r.ID + '\')">답변 저장</button>' +
@@ -6362,7 +6407,7 @@ function delMin(id) {
   minAttRun({ del: del, name: [], add: [] }, {}); removeLocal(S.params._data, id); enqueue('deleteMinistry', { id: id }); closeModal(); render(); }
 
 /* ========================= 홈 화면에 추가 (아이폰 · 안드로이드 따로) ========================= */
-var BUILD = '20261226153241';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
+var BUILD = '20261226170134';   // 배포할 때 web.ps1 이 배포 시각으로 바꿈 → version.json 과 비교해 새 버전이면 새로고침
 var UA = navigator.userAgent || '';
 var PLAT = (function () {
   var ios = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -6378,7 +6423,8 @@ function sessSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 function sessDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
 function copyText(t, msg) {
   var ok = function () { toast(msg || '복사했어요'); };
-  var old = function () { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); ok(); };
+  var old = function () { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; document.body.appendChild(a); a.select(); var did = false; try { a.setSelectionRange(0, t.length); did = document.execCommand('copy'); } catch (e) {} a.remove();
+    if (did) ok(); else modal('<h2>글을 길게 눌러 복사해 주세요</h2><p class="muted" style="margin:.3rem 0">이 휴대폰에서는 자동으로 복사하지 못했어요.</p><textarea readonly style="min-height:12rem" onfocus="this.select()">' + esc(t) + '</textarea>'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, old); else old();
 }
 /** 카카오톡 등 앱 안 브라우저 → Safari / Chrome 으로 */
@@ -6413,14 +6459,15 @@ function installBanner() {
     '<button class="inst-x" onclick="skipInstall()" aria-label="닫기">✕</button></div>';
 }
 /** 첫 화면(로그인): 앱 설명 + 추가 버튼 */
-function appIntro() {
+function appIntro(part) {   // part: 'in' = 카카오톡 안내만 · 'app' = 앱 설명만
   var where = PLAT.ios ? 'Safari' : 'Chrome';
   var inapp = PLAT.inapp && PLAT.mobile ? '<div class="hint warn">' + (PLAT.inapp === 'kakao' ? '카카오톡' : '다른 앱') + ' 안에서 열려 있어요. ' + where + '에서 열어야 로그인이 유지되고 홈 화면에 추가할 수 있어요.' +
     '<button class="btn small" style="margin-top:.4rem;width:100%" onclick="openExternal()">' + where + '로 열기</button></div>' : '';
   var btn = canShowInstall() && !PLAT.inapp ? '<button class="btn ' + (INSTALL.evt ? 'ok' : 'light') + ' small" onclick="installNow()">' + ic('plusapp') +
     (INSTALL.evt ? ' 홈 화면에 앱 추가 (한 번 누르기)' : ' ' + (PLAT.ios ? '아이폰' : '안드로이드') + ' 홈 화면에 추가하는 법') + '</button>' : '';
-  return '<div class="intro"><p><b>HERE.</b> 는 목민교회 고등부 선생님들의 출석 · 새신자 · 면담 · 공지 앱입니다.' +
-    (canShowInstall() ? ' 홈 화면에 추가하면 아이콘을 눌러 앱처럼 바로 열려요.' : '') + '</p>' + btn + '</div>' + inapp;
+  if (part === 'in') return inapp;
+  return '<div class="intro"><p><b>HERE.</b>는 목민교회 고등부 <b>모두를 위한 앱</b>이에요. 학생은 주보 · 출석 체크 · 은혜나눔을, 선생님은 출석 · 새신자 · 면담 · 공지를 함께해요.' +
+    (canShowInstall() ? ' 홈 화면에 추가하면 아이콘을 눌러 앱처럼 바로 열려요.' : '') + '</p>' + btn + '</div>' + (part ? '' : inapp);
 }
 function installGuide(os, br) {
   os = os || (PLAT.android ? 'android' : 'ios');
@@ -6473,10 +6520,17 @@ function installGuide(os, br) {
     '<div class="row" style="margin-top:.6rem"><button class="btn light small" onclick="store(\'hs_installed\',Date.now());closeModal();render()">이미 추가했어요</button><button class="btn light small" onclick="closeModal()">닫기</button></div>' +
     (os === 'ios' && PLAT.ios && !PLAT.crios && !PLAT.inapp ? '<div style="height:3.2rem"></div><div class="ios-arrow">' + ic('down') + '</div>' : ''));
 }
+/** 학생 · 학부모 단톡방에 보낼 안내 (학생 탭이 바로 열리는 주소) */
+function copyStuInvite() {
+  var u = location.href.split(/[?#]/)[0] + '?stu';
+  copyText('[HERE. 목민교회 고등부 앱]\n' + u + '\n\n주보 · 출석 체크 · 은혜나눔을 볼 수 있는 고등부 모두의 앱이에요.\n\n' +
+    '주소를 누르고 → [학생] → 내 이름 → 번호 4자리 (처음 번호는 담임 선생님께 물어보세요. 들어온 뒤 내 번호를 새로 정해요)\n\n' +
+    '[아이폰] Safari에서 열고 [공유] → [홈 화면에 추가]\n[안드로이드] 크롬 오른쪽 위 ⋮ → [홈 화면에 추가](또는 [앱 설치])\n(카카오톡 안에서 열리면 ··· → [다른 브라우저로 열기])\n\n그림으로 보는 설치 안내서\n' + GUIDE_URL, '학생 안내 문자를 복사했어요. 단톡방에 붙여넣으세요');
+}
 function copyInviteText() {
   var u = location.href.split(/[?#]/)[0];
-  copyText('[HERE. 목민교회 고등부 선생님 앱]\n' + u + '\n\n' +
-    '주소를 누르고 → 내 이름 → 내 번호 4자리 (처음이면 전화번호 뒷자리 → 새 번호 정하기)\n\n' +
+  copyText('[HERE. 목민교회 고등부 앱 · 선생님 안내]\n' + u + '\n\n' +
+    '주소를 누르고 → [선생님] → 내 이름 → 내 번호 4자리 (처음이면 전화번호 뒷자리 → 새 번호 정하기)\n\n' +
     '[아이폰] Safari에서 열고 아래쪽 [공유] → [홈 화면에 추가] → [추가]\n(카카오톡 안에서 열리면 오른쪽 아래 ··· → [다른 브라우저로 열기])\n\n' +
     '[안드로이드 · 크롬] 오른쪽 위 ⋮ → [홈 화면에 추가](또는 [앱 설치]) → [설치]\n[안드로이드 · 삼성 인터넷] 아래쪽 ≡ → [현재 페이지 추가] → [홈 화면] → [추가]\n(카카오톡 안에서 열리면 오른쪽 위 ⋮ → [다른 브라우저로 열기])\n\n' +
     '다음부터는 홈 화면의 HERE. 아이콘을 누르면 바로 열립니다.\n\n그림으로 보는 설치 안내서 (어려우시면 이걸 보세요)\n' + GUIDE_URL, '안내 문자를 복사했어요. 단톡방에 붙여넣으세요');
@@ -6616,15 +6670,15 @@ function autoLogin() {
    가볍게: 선생님 화면 자료는 받지 않고, 학생 화면 3개만. 로그인 유지 기기는 지난 자료로 바로 열고 뒤에서 맞춤 */
 function stuLoginView() {
   var dup = LOGIN.sdup ? '<label>내 반 고르기</label><div class="wchips">' + LOGIN.sdup.map(function (d) {
-    return '<button class="' + (LOGIN.sid === d.id ? 'on' : '') + '" onclick="stuKeepIn();LOGIN.sid=\'' + esc(d.id) + '\';render()">' + esc(d.반 || '?') + '반</button>';
+    return '<button class="' + (LOGIN.sid === d.id ? 'on' : '') + '" onclick="stuKeepIn();LOGIN.sid=\'' + esc(d.id) + '\';render()">' + (cN(d.반) || '반 없음') + '</button>';
   }).join('') + '</div>' : '';
-  return '<div class="card" style="margin-top:.6rem"><h3 style="margin:0 0 .2rem">학생으로 들어가기</h3>' +
+  return appIntro('in') + '<div class="card" style="margin-top:.6rem"><h3 style="margin:0 0 .2rem">학생으로 들어가기</h3>' +
     '<p class="muted" style="margin:0 0 .4rem;font-size:.86rem">주보 보기 · 출석 체크 · 다른 예배 기록을 할 수 있어요</p>' +
     '<label>이름</label><input id="sl_name" value="' + esc(LOGIN.sname || '') + '" autocomplete="name" placeholder="예: 김하나" oninput="LOGIN.sname=this.value;if(LOGIN.sdup){LOGIN.sdup=null;LOGIN.sid=\'\'}">' + dup +
     '<label>내 번호 (숫자 4자리)</label><input id="sl_pw" type="password" inputmode="numeric" maxlength="4" autocomplete="off" value="' + esc(LOGIN.spw || '') + '" onkeydown="if(event.key===\'Enter\')stuLogin()">' +
     '<label class="keep"><input type="checkbox" ' + (LOGIN.skeep !== false ? 'checked' : '') + ' onchange="LOGIN.skeep=this.checked">이 기기에 로그인 유지 (30일)</label>' +
     '<button class="btn" style="margin-top:.5rem" onclick="stuLogin()"' + (LOGIN.busy ? ' disabled' : '') + '>' + (LOGIN.busy ? '들어가는 중…' : '들어가기') + '</button>' +
-    '<p class="muted" style="font-size:.8rem;margin:.5rem 0 0">처음이거나 번호를 잊었으면 담임 선생님께 물어보세요.</p></div>' + verLine('margin-top:1.2rem') + sigFooter();
+    '<p class="muted" style="font-size:.8rem;margin:.5rem 0 0">처음이거나 번호를 잊었으면 담임 선생님께 물어보세요.</p></div>' + appIntro('app') + verLine('margin-top:1.2rem') + sigFooter();
 }
 function stuKeepIn() { var n = $('sl_name'), w = $('sl_pw'); if (n) LOGIN.sname = n.value; if (w) LOGIN.spw = w.value; }
 function stuLogin() {
@@ -6640,6 +6694,7 @@ function stuLogin() {
     LOGIN.busy = false; LOGIN.spw = ''; LOGIN.sdup = null; LOGIN.sid = '';
     var tok = S._token; S._token = null;
     S.auth = { stu: 1, name: b.me.이름, id: b.me.ID, token: tok };
+    store('hs_lmode', 'stu');
     var x = stuTake(b), v = { name: b.me.이름, id: b.me.ID, token: tok, b: b, keep: LOGIN.skeep !== false };
     stuStore(v); stuPut(x); stuEnter(b);
     toast(b.me.이름 + ', 반가워요!');
@@ -6766,18 +6821,18 @@ VIEWS.stuHome = function () {
     (songs ? '<div class="songs">' + ic('music') + esc(songs) + '</div>' : '') + '</div></section>';
   // 교회력 한 줄 + 짧은 뜻
   var nx = lcNext(sun);
-  var sea = '<button class="sh-sea" style="--lc:' + L.hex + '" onclick="go(\'stuYear\',{date:\'' + sun + '\'})"><span class="t"><i></i><b>' + esc(L.key) + (L.sp && L.sp.length ? ' · ' + esc(L.sp.join(' · ')) : '') + '</b><em>' + esc(L.color) + '색</em>' +
+  var sea = '<button class="sh-sea" style="--lc:' + L.hex + '" onclick="go(\'stuYear\',{date:\'' + sun + '\'})"><span class="t"><i></i><b>' + esc(L.key) + (L.sp && L.sp.length ? ' · ' + esc(L.sp.join(' · ')) : '') + '</b><em>' + esc({ 빨강: '빨간색' }[L.color] || (/색$/.test(L.color) ? L.color : L.color + '색')) + '</em>' +
     '<span class="nx">' + (nx ? esc(nx.name) + ' D-' + lcDiff(nx.date, today) : '') + ' ›</span></span>' + (C.짧게 ? '<p>' + esc(C.짧게) + '</p>' : '') + '</button>';
   // 우리 반: 담임 · 친구 수 · 이번 달 생일 (로그인할 때 같이 받은 자료)
   var P = S.stuPpl, cls = '';
   if (P) {
     var m2 = today.slice(5, 7), T = P.myT || [], fr = P.mine || [];
-    var tA = T.filter(function (t) { return t.자리 !== '부담임'; }).map(function (t) { return esc(t.이름); }), tB = T.filter(function (t) { return t.자리 === '부담임'; }).map(function (t) { return esc(t.이름); });
+    var tA = T.filter(function (t) { return t.자리 !== '부담임' && t.자리 !== '보조교사'; }).map(function (t) { return esc(t.이름); }), tB = T.filter(function (t) { return t.자리 === '부담임'; }).map(function (t) { return esc(t.이름); }), tC = T.filter(function (t) { return t.자리 === '보조교사'; }).map(function (t) { return esc(t.이름); });
     var bds = fr.filter(function (x) { return x.생일 && x.생일.slice(0, 2) === m2; }).map(function (x) { return { n: x.이름, d: x.생일 }; })
       .concat(T.filter(function (t) { return t.생일 && t.생일.slice(0, 2) === m2; }).map(function (t) { return { n: t.이름 + ' 선생님', d: t.생일 }; }))
       .sort(function (x, y) { return x.d < y.d ? -1 : 1; });
-    cls = '<button class="sh-cls" onclick="go(\'stuPeople\')"><span class="t">' + ic('people') + '우리 반 · ' + esc(me.반이름 || (me.반 || '') + '반') + '<em>친구 ' + fr.length + '명 ›</em></span>' +
-      (tA.length || tB.length ? '<span class="ln"><i>담임</i>' + (tA.join(', ') || '-') + (tB.length ? ' <i style="margin-left:.4rem">부담임</i>' + tB.join(', ') : '') + '</span>' : '') +
+    cls = '<button class="sh-cls" onclick="go(\'stuPeople\')"><span class="t">' + ic('people') + '우리 반 · ' + (esc(me.반이름 || '') || cN(me.반)) + '<em>친구 ' + fr.length + '명 ›</em></span>' +
+      (T.length ? '<span class="ln"><i>담임</i>' + (tA.join(', ') || '-') + (tB.length ? ' <i style="margin-left:.4rem">부담임</i>' + tB.join(', ') : '') + (tC.length ? ' <i style="margin-left:.4rem">보조</i>' + tC.join(', ') : '') + '</span>' : '') +
       '<span class="ln"><i>' + (+m2) + '월 생일</i>' + (bds.length ? bds.map(function (x) { return '🎂 ' + esc(x.n) + ' ' + (+x.d.slice(3, 5)) + '일'; }).join(', ') : '이번 달은 없어요') + '</span></button>';
   }
   // 앱 기능 (2줄 바둑판)
@@ -6793,7 +6848,7 @@ VIEWS.stuHome = function () {
   return '<div class="hd"><span class="logo"><img src="' + SIG + '" alt="대한예수교장로회 목민교회"></span>' + fsSeg() +
     '<button class="icon-btn" onclick="logout()" aria-label="로그아웃">' + ic('logout') + '</button></div>' +
     '<div class="hx">' +
-    '<button class="welcome btnish" onclick="go(\'stuMe\')" aria-label="내 정보 고치기"><div><b>' + esc(me.이름) + ',</b><span>' + (me.반 ? esc(me.반이름 || me.반 + '반') + ' · ' : '') + '오늘도 반가워요<i class="ed">' + ic('pen') + '내 정보</i></span></div><i class="wb">' + brandName() + '</i></button>' +
+    '<button class="welcome btnish" onclick="go(\'stuMe\')" aria-label="내 정보 고치기"><div><b>' + esc(me.이름) + ',</b><span>' + (me.반 ? (esc(me.반이름 || '') || cN(me.반)) + ' · ' : '') + '오늘도 반가워요<i class="ed">' + ic('pen') + '내 정보</i></span></div><i class="wb">' + brandName() + '</i></button>' +
     att + week + sea + cls + feat + '</div>' + verLine('margin-top:1rem');
 };
 /* ---------- 은혜나눔: 이번 주 말씀 · 찬양에 이모지 · 댓글 (학생 앱 stuGrace · 선생님 앱 grace 같은 화면) ---------- */
@@ -7059,11 +7114,11 @@ VIEWS.stuPeople = function (p) {
   var d = S.stuPpl; if (!d) return loadingView('우리 고등부');
   var me = S.stu.me, isMin = function (t) { return /목사|전도사|강도사/.test(t.직분 || '') || /교역자/.test(t.역할 || ''); };
   var T = d.teachers || [], tChip = function (t) { return '<span class="t">' + esc(t.이름) + (t.직분 ? '<small>' + esc(t.직분) + '</small>' : '') + '</span>'; };
-  var lead = T.filter(isMin), staff = T.filter(function (t) { return !isMin(t) && t.역할 && !/^담임$/.test(t.역할) && !t.담당반; }), rest = T.filter(function (t) { return lead.indexOf(t) < 0 && staff.indexOf(t) < 0; });
+  var lead = T.filter(isMin), staff = T.filter(function (t) { return !isMin(t) && roleOnly(t.역할) && !CLS_RE.test(t.담당반 || ''); }), rest = T.filter(function (t) { return lead.indexOf(t) < 0 && staff.indexOf(t) < 0; });
   var html = '<div class="card ppl-c" style="margin-top:.7rem"><h4>' + ic('people') + ' 선생님 <small>' + T.length + '분</small></h4>' +
     (lead.length ? '<div class="pchips">' + lead.map(tChip).join('') + '</div>' : '') +
-    (staff.length ? '<div class="pchips">' + staff.map(function (t) { return '<span class="t">' + esc(t.이름) + '<small>' + esc(t.역할) + '</small></span>'; }).join('') + '</div>' : '') +
-    (rest.length ? '<div class="pchips">' + rest.map(tChip).join('') + '</div>' : '') + '</div>';
+    (staff.length ? '<div class="pchips">' + staff.map(function (t) { return '<span class="t">' + esc(t.이름) + '<small>' + esc(tSub(t)) + '</small></span>'; }).join('') + '</div>' : '') +
+    (rest.length ? '<div class="pchips">' + rest.map(function (t) { return t.담당반 ? '<span class="t">' + esc(t.이름) + '<small>' + esc(tSeat(t)) + '</small></span>' : tChip(t); }).join('') + '</div>' : '') + '</div>';
   if ((d.officers || []).length) html += '<div class="card ppl-c"><h4>' + ic('star') + ' 임원</h4><div class="pchips">' + d.officers.map(function (o) { return '<span class="' + (o.이름 === me.이름 ? 'me' : '') + '">' + esc(o.이름) + '<small>' + esc(o.직책) + '</small></span>'; }).join('') + '</div></div>';
   var bdT = function (v) { return v ? '<span class="bd">🎂 ' + (+v.slice(0, 2)) + '/' + (+v.slice(3, 5)) + '</span>' : ''; };
   var pRow = function (x, t) {
@@ -7072,27 +7127,27 @@ VIEWS.stuPeople = function (p) {
       (x.연락처 ? '<br><span class="muted" style="font-size:.85rem">' + esc(x.연락처) + '</span>' : '') + '</span>' +
       (x.연락처 && !isMe ? '<span class="dact sm"><a class="tel" href="tel:' + tel(x.연락처) + '" aria-label="' + esc(x.이름) + ' 전화">' + ic('phone') + '</a><a href="sms:' + tel(x.연락처) + '" aria-label="' + esc(x.이름) + ' 문자">' + ic('chat') + '</a></span>' : '') + '</div>';
   };
-  if ((d.mine || []).length || (d.myT || []).length) html = '<div class="card ppl-c me mylist" style="margin-top:.7rem"><h4>' + ic('student') + ' 우리 반 · ' + esc(me.반이름 || (me.반 || '') + '반') + ' <small>생일 · 전화번호는 우리 반만 보여요</small></h4>' +
+  if ((d.mine || []).length || (d.myT || []).length) html = '<div class="card ppl-c me mylist" style="margin-top:.7rem"><h4>' + ic('student') + ' 우리 반 · ' + (esc(me.반이름 || '') || cN(me.반)) + ' <small>생일 · 전화번호는 우리 반만 보여요</small></h4>' +
     (d.myT || []).map(function (t) { return pRow(t, 1); }).join('') + (d.mine || []).map(function (x) { return pRow(x); }).join('') + '</div>' + html;
   var g = '', total = 0, done = {};
-  var tline = function (c) { return (c.담임.length ? ' · 담임 ' + c.담임.map(esc).join(', ') : '') + ((c.부담임 || []).length ? ' · 부담임 ' + c.부담임.map(esc).join(', ') : ''); };
+  var tline = function (c) { return (c.담임.length ? ' · 담임 ' + c.담임.map(esc).join(', ') : '') + ((c.부담임 || []).length ? ' · 부담임 ' + c.부담임.map(esc).join(', ') : '') + ((c.보조 || []).length ? ' · 보조교사 ' + c.보조.map(esc).join(', ') : ''); };
   var chipsOf = function (c) { return '<div class="pchips">' + c.학생.map(function (n) { return '<span class="' + (n === me.이름 && c.반 === me.반 ? 'me' : '') + '">' + esc(n) + '</span>'; }).join('') + '</div>'; };
   (d.classes || []).forEach(function (c) {
     if (done[c.반]) return;
     var gr = String(c.반).split('-')[0];
-    if (gr !== g) { g = gr; html += '<h3 class="ppl-g">' + (/^\d$/.test(gr) ? gr + '학년' : esc(gr)) + '</h3>'; }
+    if (gr !== g) { g = gr; html += '<h3 class="ppl-g">' + (/^\d$/.test(gr) ? gr + '학년' : '그 밖의 반') + '</h3>'; }
     if (c.통합) {   // 통합반 (반배정 전): 같은 묶음 반을 한 카드에, 성별로 나눠서
       var grp = c.groups ? [c] : d.classes.filter(function (x) { return x.통합 === c.통합; }), n = 0, mineIn = false;
       grp.forEach(function (x) { done[x.반] = 1; n += x.학생.length; if (x.반 === me.반) mineIn = true; });
       total += n;
-      var T1 = [], T2 = []; grp.forEach(function (x) { x.담임.forEach(function (t) { if (T1.indexOf(t) < 0) T1.push(t); }); (x.부담임 || []).forEach(function (t) { if (T2.indexOf(t) < 0) T2.push(t); }); });
-      html += '<div class="card ppl-c' + (mineIn ? ' me' : '') + '"><h4>' + esc(c.통합) + ' 통합반' + (mineIn ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + n + '명 · 반배정 전' + tline({ 담임: T1, 부담임: T2 }) + '</small></h4>' +
+      var T1 = [], T2 = [], T3 = []; grp.forEach(function (x) { x.담임.forEach(function (t) { if (T1.indexOf(t) < 0) T1.push(t); }); (x.부담임 || []).forEach(function (t) { if (T2.indexOf(t) < 0) T2.push(t); }); (x.보조 || []).forEach(function (t) { if (T3.indexOf(t) < 0) T3.push(t); }); });
+      html += '<div class="card ppl-c' + (mineIn ? ' me' : '') + '"><h4>' + esc(c.통합) + ' 통합반' + (mineIn ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + n + '명 · 반배정 전' + tline({ 담임: T1, 부담임: T2, 보조: T3 }) + '</small></h4>' +
         (c.groups ? c.groups.map(function (gq) { return '<div class="muted" style="margin-top:.5rem;font-weight:800;font-size:.85rem">' + esc(gq.성별) + ' · ' + gq.학생.length + '명</div>' + chipsOf({ 반: c.반, 학생: gq.학생 }); }) :
           grp.map(function (x) { return '<div class="muted" style="margin-top:.5rem;font-weight:800;font-size:.85rem">' + esc(x.성별 || x.반) + ' · ' + x.학생.length + '명</div>' + chipsOf(x); })).join('') + '</div>';
       return;
     }
     done[c.반] = 1; total += c.학생.length;
-    html += '<div class="card ppl-c' + (c.반 === me.반 ? ' me' : '') + '"><h4>' + esc(c.반) + '반' + (c.반 === me.반 ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + c.학생.length + '명' + tline(c) + '</small></h4>' + chipsOf(c) + '</div>';
+    html += '<div class="card ppl-c' + (c.반 === me.반 ? ' me' : '') + '"><h4>' + cN(c.반) + (c.반 === me.반 ? ' <span class="badge">우리 반</span>' : '') + ' <small>' + c.학생.length + '명' + tline(c) + '</small></h4>' + chipsOf(c) + '</div>';
   });
   return topbar('우리 고등부') + '<p class="muted" style="margin:.4rem 0 0">' + esc(S.stu.year || '') + '년 목민교회 고등부 · 학생 ' + total + '명 · 선생님 ' + T.length + '분</p>' + html;
 };
@@ -7107,7 +7162,7 @@ VIEWS.stuMe = function (p) {
   }
   var d = p._d; if (!d) return loadingView('내 정보');
   var f = function (x) { return '<label>' + x[1] + '</label><input id="sm_' + x[0] + '" type="' + x[2] + '" value="' + esc(d[x[0]] || '') + '" placeholder="' + x[3] + '"' + (x[2] === 'tel' ? ' inputmode="tel"' : '') + '>'; };
-  return topbar('내 정보') + '<div class="card" style="margin-top:.7rem"><div class="list-item" style="padding:0 0 .5rem"><span class="av">' + esc((d.이름 || '?').charAt(0)) + '</span><span class="grow"><b>' + esc(d.이름) + '</b> <span class="muted">' + esc(d.반 || '') + '반</span></span></div>' +
+  return topbar('내 정보') + '<div class="card" style="margin-top:.7rem"><div class="list-item" style="padding:0 0 .5rem"><span class="av">' + esc((d.이름 || '?').charAt(0)) + '</span><span class="grow"><b>' + esc(d.이름) + '</b> <span class="muted">' + cN(d.반 || '') + '</span></span></div>' +
     f(STU_ME_F[0]) + '<div class="row"><div>' + f(STU_ME_F[1]) + '</div><div style="flex:0 0 7rem">' + luSel('sm_양음력', d.양음력) + '</div></div>' + f(STU_ME_F[2]) + f(STU_ME_F[3]) + f(STU_ME_F[4]) +
     '<button class="btn" style="margin-top:.8rem" onclick="stuMeSave()"' + (p.busy ? ' disabled' : '') + '>' + (p.busy ? '저장 중…' : '저장') + '</button>' +
     '<p class="muted" style="font-size:.8rem;margin:.6rem 0 0">이름이나 반이 틀렸으면 담임 선생님께 말씀해 주세요. <b>내 전화번호와 생일은 우리 반 친구들도 볼 수 있어요.</b> 보호자 · 학교는 선생님들만 봐요.</p></div><div class="card"><h3>내 번호</h3><button class="btn light" onclick="pinBox(S.boot.pinNeed||0)">로그인 번호 바꾸기</button></div><div class="card"><h3>앱 디자인</h3>' + dsgPick() + '</div>';
@@ -7208,6 +7263,7 @@ VIEWS.admStuApp = function (p) {
   }).join('') + '</tbody></table></div>' : '<div class="empty">아직 학생 기록이 없어요</div>';
   return topbar('학생 앱') +
     '<div class="hint" style="margin-top:.7rem">학생은 첫 화면 <b>[학생]</b> 탭에서 이름 + 내 번호로 들어와요. <b>주보 보기 · 교회 출석 체크(교회 근처에서만, 지도로 내 위치 확인) · 다른 예배 기록 · 우리 고등부 구성(반별 이름 · 선생님 · 임원) · 내 정보 고치기(전화 · 생일 · 학교 · 보호자)</b>만 할 수 있어요. 전화번호와 생일은 우리 반 친구와 담임 선생님 것만 보여요. 선생님 자료(출석부 · 면담 · 보호자)는 볼 수 없어요. 학생 기록은 시트 <b>학생출석</b> 탭에 따로 쌓이고, 선생님 출석부에는 들어가지 않아요.</div>' +
+    '<button class="btn light" style="margin-top:.5rem" onclick="copyStuInvite()">' + ic('chat') + ' 학생들에게 보낼 안내 문자 복사</button>' +
     (d.from ? '<div class="hint" style="margin-top:.5rem">' + esc(d.from) + '년에 정한 값을 그대로 쓰고 있어요. 여기서 저장하면 ' + esc(S.boot.year) + '년 값으로 따로 정해져요.</div>' : '') +
     '<div class="card"><label>처음 비밀번호 (아직 내 번호를 안 정한 학생 · 숫자 4자리)</label><input id="sa_pw" inputmode="numeric" maxlength="4" value="' + esc(d.pw) + '">' +
     '<label>교회 주소 또는 구글 지도 링크</label><div class="row"><input id="sa_addr" value="' + esc(d.addr || '서울특별시 양천구 신월로 270') + '" placeholder="예: 서울특별시 양천구 신월로 270 · 또는 지도 공유 링크"><button class="btn light small" style="flex:0 0 auto" onclick="stuGeoFind()">' + ic('search') + ' 찾기</button></div>' +
@@ -7603,7 +7659,7 @@ function tToggle(date, mid, name) {
   var d = tData(); if (!d) return;
   if (name !== S.user && !isAdmin()) { toast('다른 선생님 출석은 바꿀 수 없어요'); return; }
   if (isPastYear() && !isAdmin()) { toast('지난 해 자료는 보기만 할 수 있어요'); return; }
-  if (!isAdmin() && date < tLimit()) { toast('2개월이 지난 일정은 체크할 수 없어요. 관리자 선생님께 말씀해 주세요'); return; }
+  if (!isAdmin() && date < tLimit()) { toast('2개월이 지난 일정은 체크할 수 없어요. 담당 선생님께 말씀해 주세요'); return; }
   if (date > todayStr()) { toast('아직 다가올 일정이에요. 그날 함께해요!'); return; }
   if (date.slice(0, 4) !== viewYear()) { toast(viewYear() + '년 일정만 체크할 수 있어요'); return; }
   var m = (d['교사모임'] || []).filter(function (x) { return x.ID === mid; })[0] || {};
